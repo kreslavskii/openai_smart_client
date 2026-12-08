@@ -4,7 +4,7 @@ A synchronous Python wrapper around the OpenAI Responses API for text, streaming
 
 **Version 2.0.1 | December 8, 2026 | Python 3.10+**
 
-[API reference](OPENAI_CLIENT_DOC.md) | [Changelog and migration notes](CHANGELOG.md) | [Agent instructions](00_AGENT_INSTRUCTIONS.md)
+[API reference](OPENAI_CLIENT_DOC.md) | [Model reference](MODEL_REFERENCE.md) | [Changelog and migration notes](CHANGELOG.md) | [Agent instructions](00_AGENT_INSTRUCTIONS.md)
 
 ## Installation
 
@@ -46,6 +46,8 @@ print(text)
 | Simple requests with `auto_model=True` | `gpt-6-luna` |
 | Complex requests with `auto_model=True` | `gpt-6.2-sol` |
 | Web search | `gpt-6.2-astra` |
+
+See the [OpenAI model reference](MODEL_REFERENCE.md) for the current model catalog, task-specific choices, client compatibility, and retirement dates. Checked against official OpenAI documentation on December 8, 2026.
 
 ## Streaming
 

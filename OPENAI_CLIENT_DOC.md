@@ -2,7 +2,7 @@
 
 **Version 2.0.1 | verified December 8, 2026 | Python 3.10+**
 
-[README](README.md) | [Changelog](CHANGELOG.md) | [Agent instructions](00_AGENT_INSTRUCTIONS.md)
+[README](README.md) | [Model reference](MODEL_REFERENCE.md) | [Changelog](CHANGELOG.md) | [Agent instructions](00_AGENT_INSTRUCTIONS.md)
 
 ## Import and configuration
 
@@ -180,6 +180,8 @@ class WebSearchConfig:
 `ModelInfo` contains `snapshot`, `category`, input/output/cached-input prices per million tokens, `lifecycle`, `shutdown_date`, `supports_reasoning_effort_none`, and `notes`. Prices describe Standard short-context reference rates; they are not a full billing calculator and exclude cache-write, tool, tier, and long-context charges.
 
 ## Model registry
+
+The [OpenAI model reference](MODEL_REFERENCE.md) covers the wider catalog, including specialized models and retirement dates, as checked on December 8, 2026. The table below describes only the registry implemented by this client.
 
 | State in the December 2026 registry | IDs | Client behavior |
 | --- | --- | --- |
