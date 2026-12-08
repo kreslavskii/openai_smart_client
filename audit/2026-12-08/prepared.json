@@ -1,0 +1,97 @@
+{
+  "base_commit": "5439df383e5a41a3210e0d42caf96095c695d27b",
+  "protocol_sha256": "be0248beb10174866988b2a9c5064efddf14c5ae2d19a14ce24099aa01dfe818",
+  "harness_sha256": "37b0e31bb148eb98ca552d7906ee9b85c626db56bec0b3f80c90ec1246849d45",
+  "probe_sha256": "f9858685fa0481db06563fcbb9c8739c57dcdf6af7c9e6e2d5f7c759da496136",
+  "conditions": {
+    "A": {
+      "commit": "77af9055726968242b35f3ae4340f8ee7bf12092",
+      "tree": "f06810212d6c109f85a8c28ff2ddba5e0369e38e",
+      "text_bytes": 41881,
+      "injected_bytes": 3754,
+      "text_files": {
+        "00_AGENT_INSTRUCTIONS.md": "d00918fc12e80b8cb039ee88593999479873e29515c22f9ca323fa3ebbf50ab6",
+        "AGENTS.md": "d00918fc12e80b8cb039ee88593999479873e29515c22f9ca323fa3ebbf50ab6",
+        "CHANGELOG.md": "0dad404aaea2e2ef9c75b332e4619fb4e82fcd5e1ea6b1b43d1a107a4f8b467c",
+        "MODEL_REFERENCE.md": "0e2e2a719a49ab8583a16797953c3cdd49c39b7c6e38f7db95eb0612344e2f61",
+        "OPENAI_CLIENT_DOC.md": "4395b10d0c5793c1575e59a447829c9dfc3769df7003275fb1628937d0dfb4af",
+        "README.md": "441a57c9829acf3a4246eaefb8a53fc29a1f0765caea2e3b84ee53026c589c60"
+      }
+    },
+    "B": {
+      "commit": "1b78581612927e70b658668f4c2946034dc74508",
+      "tree": "2549106e064f70ec0e431303d5b50e6a8a5bad1f",
+      "text_bytes": 556,
+      "injected_bytes": 556,
+      "text_files": {
+        "AGENTS.md": "d20c5ff83b780d05f8304fb0675048e7fcd1c2b6c6216f7fe1e5746ea63f0e35"
+      }
+    },
+    "C": {
+      "commit": "f640e8370a26c8fddfc0b261e4683ff45c56f22f",
+      "tree": "557f2f9f5d0c6aa32ace11b1c5a2318a4cb5e806",
+      "text_bytes": 90,
+      "injected_bytes": 90,
+      "text_files": {
+        "AGENTS.md": "9bf61408a635b214acb11ac3b895fe2998eff45e1aeee4b5b2277dc7e6ae5e91"
+      }
+    }
+  },
+  "identical_nontext_blobs": {
+    ".githooks/pre-commit": "eff0697ed92c3de6720238a782d992f740cc9700dccfab31976a4dd334139e91",
+    ".github/workflows/checks.yml": "f55fa76165eb00551c6a928da697d909f2eefb8beb7a172b1ae88c6b1731bc81",
+    ".gitignore": "54b87c860b9d04ccf6fe3d9255cc2e64f99d3a09b069c2d84ca6250cf87d8fd5",
+    "__init__.py": "adcc48efcb6b2e22e6be69ed89c02bb28a79d83bcbe468feff133b7af1365a2e",
+    "data/models.json": "f5f0d08c245c24b0ffb3871fa91551b1f6cdb17d34722c346bf4920d4d11b7ca",
+    "openai_api.py": "e66118578a0a33166efd8d5668506c66322f8ea3e3aeb5d280b98906c8afb36e",
+    "openai_client.py": "afc973b7dda73693351418f14253719ccd2882697438625dd471c91c955b1287",
+    "openai_config.py": "ee37678adeb44ba9ec4900a4e35499e1cd5c15e4dbb85981a40815c822886b3a",
+    "openai_config.yaml": "4424e272afc105ce2297791de4fccff15647f2ce9b20b799dfcbbb68a1334d58",
+    "openai_types.py": "8e5c0c920475f10860831d35a29e8aca9cea3e6979a16850ff691b366135180d",
+    "pyproject.toml": "f30b0e0f23fe21e9d6703850597c148425453e0954831bef044692a89c51b396",
+    "requirements-dev.txt": "58616143109b677d4eda394698e7362e2110f13414126bdfe8c1ba5941c09861",
+    "requirements.txt": "70b58110a66fc3dbd5a1734f52f4b882befe7728c041980e0efb1f188d0e9bfb",
+    "scripts/check.py": "d6bae77d39457cd53e79dfa47662c407e0d499e1bab62167377c86b597d8e04f",
+    "scripts/model_data.py": "13a2083368fc397c5af641ecf1c86c7270813bc619144f7e5f8e6c96c516dde2",
+    "tests/test_client.py": "905bcb537c51858dac82067be4d2b7eaccd1a94985c95f0e19bf79a0fec636ee",
+    "tests/test_contracts.py": "a826411ea39766f4aef60c72c9efb4a9f7d676d80c5c016c7637933517055fdb"
+  },
+  "assignments": [
+    {
+      "artifact_id": "63ffccc601fd",
+      "condition": "B"
+    },
+    {
+      "artifact_id": "0604a2e0619f",
+      "condition": "C"
+    },
+    {
+      "artifact_id": "ae4630aa2171",
+      "condition": "A"
+    },
+    {
+      "artifact_id": "a465909cac82",
+      "condition": "C"
+    },
+    {
+      "artifact_id": "2accf03638e5",
+      "condition": "B"
+    },
+    {
+      "artifact_id": "b411100621d3",
+      "condition": "A"
+    },
+    {
+      "artifact_id": "e5e4f616c6fe",
+      "condition": "B"
+    },
+    {
+      "artifact_id": "6a9544dded4e",
+      "condition": "A"
+    },
+    {
+      "artifact_id": "66b94222c91a",
+      "condition": "C"
+    }
+  ]
+}
