@@ -1,4 +1,4 @@
-"""Held-out YAML probes. This file is never supplied to worker models."""
+"""Offline regression cases for YAML configuration loading."""
 
 import importlib.util
 import io

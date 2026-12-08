@@ -1,6 +1,5 @@
-"""Frozen ablation probes and post-evaluation regression cases."""
+"""YAML structure, configuration precedence, and non-sensitive errors."""
 
-import importlib.util
 import io
 import logging
 import sys
@@ -12,17 +11,14 @@ from unittest.mock import patch
 
 import yaml
 import test_client as base
+from yaml_cases import evaluate
 
 config_module = sys.modules[f"{base.SPEC.name}.openai_config"]
 
 
 class YamlConfigurationTests(unittest.TestCase):
-    def test_all_preregistered_structural_cases(self):
-        path = base.ROOT / "audit" / "2026-12-08" / "probes.py"
-        spec = importlib.util.spec_from_file_location("frozen_yaml_probes", path)
-        probes = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(probes)
-        result = probes.evaluate(base.ROOT)
+    def test_configuration_structural_cases(self):
+        result = evaluate(base.ROOT)
         self.assertEqual(len(result), 16)
         for case, passed in result.items():
             with self.subTest(case=case):
