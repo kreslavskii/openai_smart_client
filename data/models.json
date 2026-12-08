@@ -1,0 +1,626 @@
+{
+  "schema_version": 1,
+  "retrieved_on": "2026-12-08",
+  "sources": {
+    "catalog": {
+      "url": "https://developers.openai.com/api/docs/models/all.md",
+      "sha256": "98d7c614026863b4ad4b9f1e3eeba815f867450056907bdfae0b8f798371ba93"
+    },
+    "deprecations": {
+      "url": "https://developers.openai.com/api/docs/deprecations.md",
+      "sha256": "aefad6149ce4cafcedbede5d016a48b8be7252cac5e9a44321a80390d19ceeed"
+    },
+    "pricing": {
+      "url": "https://developers.openai.com/api/docs/pricing.md",
+      "sha256": "c78ae71a88b175dad7559ac2afe9a6eddf60f3ef320c51db43527d22303a6aca"
+    },
+    "search": {
+      "url": "https://developers.openai.com/api/docs/guides/tools-web-search.md",
+      "sha256": "f260b97b5d1b15a16e51a673cfeb47e6973c2c734bc620bec26061a77f5c7e56"
+    }
+  },
+  "models": [
+    {
+      "id": "babbage-002",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "chat-latest",
+      "category": "ChatGPT models",
+      "status": "active"
+    },
+    {
+      "id": "chatgpt-4o-latest",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "chatgpt-image-latest",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "codex-mini-latest",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "computer-use-preview",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "davinci-002",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-3.5-turbo",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-4",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-4-turbo",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-4-turbo-preview",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-4.1",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-4.1-mini",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-4.1-nano",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-4.5-preview",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-4o",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-4o-audio-preview",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-4o-mini",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-4o-mini-audio-preview",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-4o-mini-realtime-preview",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-4o-mini-search-preview",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-4o-mini-transcribe",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-4o-mini-tts",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-4o-realtime-preview",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-4o-search-preview",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-4o-transcribe",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-4o-transcribe-diarize",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-5",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-5-chat-latest",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-5-codex",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-5-mini",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-5-nano",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-5-pro",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-5-search-api",
+      "category": "Chat Completions search",
+      "status": "active"
+    },
+    {
+      "id": "gpt-5.1",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-5.1-chat-latest",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-5.1-codex",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-5.1-codex-max",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-5.1-codex-mini",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-5.2",
+      "category": "More models",
+      "status": "active"
+    },
+    {
+      "id": "gpt-5.2-chat-latest",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-5.2-codex",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-5.2-pro",
+      "category": "More models",
+      "status": "active"
+    },
+    {
+      "id": "gpt-5.3-chat-latest",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-5.3-codex",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-5.4",
+      "category": "More models",
+      "status": "active"
+    },
+    {
+      "id": "gpt-5.4-mini",
+      "category": "More models",
+      "status": "active"
+    },
+    {
+      "id": "gpt-5.4-nano",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-5.4-pro",
+      "category": "More models",
+      "status": "active"
+    },
+    {
+      "id": "gpt-5.5",
+      "category": "More models",
+      "status": "active"
+    },
+    {
+      "id": "gpt-5.5-pro",
+      "category": "More models",
+      "status": "active"
+    },
+    {
+      "id": "gpt-5.6-cyber",
+      "category": "OpenAI Daybreak",
+      "status": "active"
+    },
+    {
+      "id": "gpt-5.6-luna",
+      "category": "More models",
+      "status": "active"
+    },
+    {
+      "id": "gpt-5.6-sol",
+      "category": "More models",
+      "status": "active"
+    },
+    {
+      "id": "gpt-5.6-terra",
+      "category": "More models",
+      "status": "active"
+    },
+    {
+      "id": "gpt-6-astra",
+      "category": "More models",
+      "status": "active"
+    },
+    {
+      "id": "gpt-6-cyber",
+      "category": "OpenAI Daybreak",
+      "status": "active"
+    },
+    {
+      "id": "gpt-6-luna",
+      "category": "Flagship models",
+      "status": "active"
+    },
+    {
+      "id": "gpt-6-sol",
+      "category": "More models",
+      "status": "active"
+    },
+    {
+      "id": "gpt-6.1-sol",
+      "category": "More models",
+      "status": "active"
+    },
+    {
+      "id": "gpt-6.1-terra",
+      "category": "Flagship models",
+      "status": "active"
+    },
+    {
+      "id": "gpt-6.2-astra",
+      "category": "Flagship models",
+      "status": "active"
+    },
+    {
+      "id": "gpt-6.2-sol",
+      "category": "Flagship models",
+      "status": "active"
+    },
+    {
+      "id": "gpt-audio",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-audio-1.5",
+      "category": "Realtime & audio",
+      "status": "active"
+    },
+    {
+      "id": "gpt-audio-mini",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-daybreak-blue-latest",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-daybreak-red-latest",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-image-1",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-image-1-mini",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-image-1.5",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "gpt-image-2",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-image-2.5-flare",
+      "category": "Image",
+      "status": "active"
+    },
+    {
+      "id": "gpt-image-2.5-sunburst",
+      "category": "Image",
+      "status": "active"
+    },
+    {
+      "id": "gpt-image-2.6-flare",
+      "category": "Image",
+      "status": "active"
+    },
+    {
+      "id": "gpt-image-2.6-sunburst",
+      "category": "Image",
+      "status": "active"
+    },
+    {
+      "id": "gpt-live-1",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-live-1.1",
+      "category": "Realtime & audio",
+      "status": "active"
+    },
+    {
+      "id": "gpt-live-transcribe",
+      "category": "Realtime & audio",
+      "status": "active"
+    },
+    {
+      "id": "gpt-oss-120b",
+      "category": "Open-weight models",
+      "status": "active"
+    },
+    {
+      "id": "gpt-oss-20b",
+      "category": "Open-weight models",
+      "status": "active"
+    },
+    {
+      "id": "gpt-realtime",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-realtime-1.5",
+      "category": "Realtime & audio",
+      "status": "active"
+    },
+    {
+      "id": "gpt-realtime-2",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-realtime-2.1",
+      "category": "Realtime & audio",
+      "status": "active"
+    },
+    {
+      "id": "gpt-realtime-2.1-mini",
+      "category": "Realtime & audio",
+      "status": "active"
+    },
+    {
+      "id": "gpt-realtime-mini",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "gpt-realtime-translate",
+      "category": "Realtime & audio",
+      "status": "active"
+    },
+    {
+      "id": "gpt-realtime-whisper",
+      "category": "Realtime & audio",
+      "status": "active"
+    },
+    {
+      "id": "gpt-rosalind-research",
+      "category": "Life sciences",
+      "status": "active"
+    },
+    {
+      "id": "gpt-transcribe",
+      "category": "Realtime & audio",
+      "status": "active"
+    },
+    {
+      "id": "o1",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "o1-mini",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "o1-preview",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "o1-pro",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "o3",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "o3-deep-research",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "o3-mini",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "o3-pro",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "o4-mini",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "o4-mini-deep-research",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "omni-moderation-latest",
+      "category": "More models",
+      "status": "active"
+    },
+    {
+      "id": "text-embedding-3-large",
+      "category": "Embedding models",
+      "status": "active"
+    },
+    {
+      "id": "text-embedding-3-small",
+      "category": "Embedding models",
+      "status": "active"
+    },
+    {
+      "id": "text-embedding-ada-002",
+      "category": "Embedding models",
+      "status": "active"
+    },
+    {
+      "id": "text-moderation-latest",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "text-moderation-stable",
+      "category": "Deprecated models",
+      "status": "shutdown"
+    },
+    {
+      "id": "tts-1",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "tts-1-hd",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    },
+    {
+      "id": "whisper-1",
+      "category": "Deprecated models",
+      "status": "deprecated"
+    }
+  ],
+  "shutdown_dates": {
+    "gpt-4.1-2025-04-14": "2027-01-14",
+    "gpt-4.1-mini-2025-04-14": "2027-01-14",
+    "gpt-4o-2024-08-06": "2027-01-14",
+    "gpt-4o-2024-11-20": "2027-01-14",
+    "gpt-4o-audio": "2027-01-20",
+    "gpt-4o-mini-2024-07-18": "2027-01-14",
+    "gpt-4o-mini-audio": "2027-01-20",
+    "gpt-4o-mini-realtime": "2027-01-20",
+    "gpt-4o-mini-transcribe": "2027-02-26",
+    "gpt-4o-mini-transcribe-2025-03-20": "2027-01-20",
+    "gpt-4o-mini-transcribe-2025-12-15": "2027-02-26",
+    "gpt-4o-mini-tts": "2027-01-06",
+    "gpt-4o-mini-tts-2025-03-20": "2027-01-06",
+    "gpt-4o-mini-tts-2025-12-15": "2027-01-06",
+    "gpt-4o-realtime": "2027-01-20",
+    "gpt-4o-transcribe": "2027-02-26",
+    "gpt-4o-transcribe-diarize": "2027-02-26",
+    "gpt-5": "2026-12-11",
+    "gpt-5-2025-08-07": "2026-12-11",
+    "gpt-5-mini": "2026-12-11",
+    "gpt-5-mini-2025-08-07": "2026-12-11",
+    "gpt-5-nano": "2026-12-11",
+    "gpt-5-nano-2025-08-07": "2026-12-11",
+    "gpt-5-pro": "2026-12-11",
+    "gpt-5-pro-2025-10-06": "2026-12-11",
+    "gpt-5.1": "2027-04-01",
+    "gpt-5.1-2025-11-13": "2027-04-01",
+    "gpt-5.3-codex": "2027-04-01",
+    "gpt-5.4-nano": "2027-04-01",
+    "gpt-5.4-nano-2026-03-17": "2027-04-01",
+    "gpt-5.5-cyber-preview": "2027-02-01",
+    "gpt-audio": "2027-01-20",
+    "gpt-audio-2025-08-28": "2027-01-20",
+    "gpt-audio-mini": "2027-01-20",
+    "gpt-audio-mini-2025-12-15": "2027-01-20",
+    "gpt-image-2": "2027-02-10",
+    "gpt-image-2-2026-04-21": "2027-02-10",
+    "gpt-live-1": "2027-06-01",
+    "gpt-realtime": "2027-01-20",
+    "gpt-realtime-2": "2027-06-01",
+    "gpt-realtime-2025-08-28": "2027-01-20",
+    "gpt-realtime-mini": "2027-01-20",
+    "gpt-realtime-mini-2025-12-15": "2027-01-20",
+    "o3": "2026-12-11",
+    "o3-2025-04-16": "2026-12-11",
+    "o3-pro": "2026-12-11",
+    "o3-pro-2025-06-10": "2026-12-11",
+    "tts-1": "2027-01-06",
+    "tts-1-hd": "2027-01-06",
+    "whisper-1": "2027-02-26"
+  }
+}

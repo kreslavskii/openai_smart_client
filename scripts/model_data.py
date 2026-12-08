@@ -1,0 +1,129 @@
+"""Check model data offline, detect upstream drift, or write a review candidate."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+from datetime import date, datetime
+from pathlib import Path
+from urllib.request import urlopen
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "data" / "models.json"
+SOURCES = {
+    "catalog": "https://developers.openai.com/api/docs/models/all.md",
+    "deprecations": "https://developers.openai.com/api/docs/deprecations.md",
+    "pricing": "https://developers.openai.com/api/docs/pricing.md",
+    "search": "https://developers.openai.com/api/docs/guides/tools-web-search.md",
+}
+
+
+def parse_catalog(text: str) -> list[dict[str, str]]:
+    records = {}
+    category = ""
+    for line in text.splitlines():
+        if line.startswith("## "):
+            category = line[3:].strip()
+        match = re.match(r"- \[.+?\]\(/api/docs/models/([\w.-]+)\.md\): (.+)", line)
+        if not match:
+            continue
+        model, description = match.groups()
+        status = "active"
+        if description.startswith("Shut down."):
+            status = "shutdown"
+        elif description.startswith("Deprecated."):
+            status = "deprecated"
+        if category == "Deprecated models" and status == "active":
+            raise ValueError(f"Unknown lifecycle label: {model}")
+        records[model] = {"id": model, "category": category, "status": status}
+    if "`gpt-rosalind-research`" in text:
+        records["gpt-rosalind-research"] = {
+            "id": "gpt-rosalind-research", "category": "Life sciences", "status": "active"
+        }
+    if not records or "gpt-6.2-sol" not in records:
+        raise ValueError("Catalog structure changed; review the parser before updating data")
+    return sorted(records.values(), key=lambda item: item["id"])
+
+
+def parse_retirements(text: str) -> dict[str, str]:
+    upcoming = text.split("## Upcoming deprecations", 1)[1].split("## Feature", 1)[0]
+    result = {}
+    for line in upcoming.splitlines():
+        cells = line.split("|")
+        if len(cells) < 4 or "Deprecated" not in cells[3]:
+            continue
+        value = cells[1].strip().strip("*")
+        shutdown = datetime.strptime(value, "%b %d, %Y").date().isoformat()
+        for model in re.findall(r"`([^`]+)`", cells[2]):
+            result[model] = shutdown
+    if not result:
+        raise ValueError("No retirement dates parsed; upstream structure may have changed")
+    return dict(sorted(result.items()))
+
+
+def retrieve() -> dict:
+    sources, documents = {}, {}
+    for name, url in SOURCES.items():
+        with urlopen(url, timeout=30) as response:
+            raw = response.read()
+        documents[name] = raw.decode("utf-8")
+        sources[name] = {"url": url, "sha256": hashlib.sha256(raw).hexdigest()}
+    models = parse_catalog(documents["catalog"])
+    if "gpt-5-search-api" in documents["search"]:
+        models.append({"id": "gpt-5-search-api", "category": "Chat Completions search",
+                       "status": "active"})
+    return {"schema_version": 1, "retrieved_on": date.today().isoformat(),
+            "sources": sources, "models": sorted(models, key=lambda item: item["id"]),
+            "shutdown_dates": parse_retirements(documents["deprecations"])}
+
+
+def validate(data: dict, today: date) -> None:
+    if data["schema_version"] != 1:
+        raise ValueError("Unsupported model-data schema")
+    age = (today - date.fromisoformat(data["retrieved_on"])).days
+    if not 0 <= age <= 30:
+        raise ValueError(f"Model data is {age} days old; retrieve and review current sources")
+    if set(data["sources"]) != set(SOURCES):
+        raise ValueError("Model sources changed without a corresponding checker update")
+    for name, source in data["sources"].items():
+        if source["url"] != SOURCES[name] or not re.fullmatch(r"[0-9a-f]{64}", source["sha256"]):
+            raise ValueError(f"Invalid source provenance: {name}")
+    ids = set()
+    for model in data["models"]:
+        if model["id"] in ids or not re.fullmatch(r"[\w.-]+", model["id"]):
+            raise ValueError(f"Invalid or duplicate model ID: {model['id']}")
+        ids.add(model["id"])
+        if model["status"] not in {"active", "deprecated", "shutdown"}:
+            raise ValueError(f"Invalid lifecycle: {model['id']}")
+    for model, value in data["shutdown_dates"].items():
+        if date.fromisoformat(value) <= today:
+            record = next((item for item in data["models"] if item["id"] == model), None)
+            if record and record["status"] != "shutdown":
+                raise ValueError(f"Retirement date reached: {model}; review lifecycle")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check-remote", action="store_true", help="Fail on any upstream source change")
+    parser.add_argument("--candidate", type=Path, help="Write observations for review; does not accept or replace data")
+    args = parser.parse_args()
+    current = json.loads(DATA.read_text(encoding="utf-8"))
+    if args.candidate or args.check_remote:
+        observed = retrieve()
+        if args.candidate:
+            args.candidate.write_text(json.dumps(observed, indent=2) + "\n", encoding="utf-8")
+            return 0
+        changed = [key for key in SOURCES if current["sources"][key] != observed["sources"][key]]
+        if changed:
+            print("Source drift requires review: " + ", ".join(changed), file=sys.stderr)
+            return 1
+    validate(current, date.today())
+    print("Model data: provenance, schema, freshness, and retirement dates passed")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

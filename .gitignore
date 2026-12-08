@@ -191,3 +191,8 @@ modern_pipeline/models/embeddings/
 /_work/
 /TEMP_DOC_ALIGNMENT_LOG.md
 /.gitkeep
+
+# Versioned automated checks and local test scratch
+!/.github/
+!/.githooks/
+/_testtmp/

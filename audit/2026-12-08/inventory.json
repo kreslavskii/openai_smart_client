@@ -1,0 +1,3038 @@
+{
+  "baseline": "ef9f6f051c497e1cc151ebe9c5e37962946a66db",
+  "absent": [
+    "AGENTS.md",
+    "SKILL.md",
+    ".cursor/rules",
+    ".cursorrules",
+    ".github/copilot-instructions.md"
+  ],
+  "scope": "Repository documentation; external installed skills and global session instructions are outside this repository. Ignored local historical notes are inventoried but not experiment inputs.",
+  "files": [
+    {
+      "path": "00_AGENT_INSTRUCTIONS.md",
+      "bytes": 3754,
+      "sha256": "d00918fc12e80b8cb039ee88593999479873e29515c22f9ca323fa3ebbf50ab6",
+      "tracked": true,
+      "encoding": "utf-8",
+      "bom": false,
+      "crlf": 59,
+      "lf": 59,
+      "claims": [
+        {
+          "lines": [
+            1,
+            1
+          ],
+          "claim": "# Agent integration instructions",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            3,
+            3
+          ],
+          "claim": "**OpenAI Smart Client 2.0.1 | December 8, 2026 | Python 3.10+**",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            5,
+            5
+          ],
+          "claim": "Read this file before integrating the module. Use [OPENAI_CLIENT_DOC.md](OPENAI_CLIENT_DOC.md) for signatures and behavior, [README.md](README.md) for installation, and [CHANGELOG.md](CHANGELOG.md) for migration. If documentation and implementation disagree, inspect the implementation before making a call.",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            7,
+            7
+          ],
+          "claim": "## Setup",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            9,
+            12
+          ],
+          "claim": "1. Import the directory as a package, for example `openai_client_module`.\n2. Install `requirements.txt`: `openai>=3.65.0`, `PyYAML>=6.0.4`.\n3. Set `OPENAI_API_KEY` or provide `OpenAIConfig(api_key=...)` in memory. YAML API keys are ignored and `.env` files are not loaded automatically.\n4. Functional calls and `openai_client()` discover YAML. Direct `OpenAIClient()` uses dataclass defaults unless given a configuration.",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            14,
+            19
+          ],
+          "claim": "```python\nfrom openai_client_module import call_openai, call_openai_web_search\ntext = call_openai(\"Explain a Python iterator.\")\nsearch = call_openai_web_search(\"Latest Python news\", tool_choice=\"required\")\n```",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            21,
+            21
+          ],
+          "claim": "## Defaults",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            23,
+            23
+          ],
+          "claim": "| Setting | Value |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            24,
+            24
+          ],
+          "claim": "| --- | --- |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            25,
+            25
+          ],
+          "claim": "| Text / structured model | `gpt-6.2-sol` |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            26,
+            26
+          ],
+          "claim": "| Automatic simple / capable routing | `gpt-6-luna` / `gpt-6.2-sol` |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            27,
+            27
+          ],
+          "claim": "| Search model | `gpt-6.2-astra` |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            28,
+            28
+          ],
+          "claim": "| Reasoning effort for registered active GPT-6 | `medium` |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            29,
+            29
+          ],
+          "claim": "| Temperature | Omitted unless configured |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            30,
+            30
+          ],
+          "claim": "| SDK timeout | 600 seconds |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            31,
+            31
+          ],
+          "claim": "| SDK retries | 2 additional attempts |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            33,
+            33
+          ],
+          "claim": "## Request rules",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            35,
+            35
+          ],
+          "claim": "- Text, structured output, and web search use Responses. Do not send Chat Completions-only parameters.",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            36,
+            36
+          ],
+          "claim": "- `system_prompt` becomes developer input for reusable guidance. Use `instructions=` for current-request instructions. With `previous_response_id`, persistent developer guidance is sent on the first request and remains in history.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            37,
+            37
+          ],
+          "claim": "- `messages` overrides `prompt` and `system_prompt`. Accepted roles are `system`, `developer`, `user`, and `assistant`.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            38,
+            38
+          ],
+          "claim": "- `max_completion_tokens` maps to `max_output_tokens`, including reasoning tokens.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            39,
+            39
+          ],
+          "claim": "- Prefer `response_format` with `type=\"json_schema\"` and `strict=True`. It maps to `text.format`; `json_object` does not enforce a schema.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            40,
+            40
+          ],
+          "claim": "- Automatic model selection is heuristic. An explicit `model=` wins. A custom `RoutingConfig` is used with `choose_model()`, then the selected model is passed to the call.",
+          "category": "judgment",
+          "enforcement_or_basis": "ablation candidate"
+        },
+        {
+          "lines": [
+            41,
+            41
+          ],
+          "claim": "- JSON escalation is opt-in via `auto_escalate=True`; it can incur another request. It does not retry the same capable model.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            42,
+            42
+          ],
+          "claim": "- Do not pass sampling parameters with the default reasoning effort. `gpt-6.2-sol` and `gpt-6.2-astra` reject effort `none`.",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            43,
+            43
+          ],
+          "claim": "- Omitted web-search options inherit configuration. Use `return_raw=True` with `include_sources=True` to inspect citations and sources.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            44,
+            44
+          ],
+          "claim": "- Registered shutdown aliases and snapshots are rejected. `gpt-5-search-api` is not invoked by this Responses wrapper.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            45,
+            45
+          ],
+          "claim": "- Background jobs require `return_raw=True`; polling is the caller's responsibility.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            47,
+            47
+          ],
+          "claim": "## Resource ownership",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            49,
+            49
+          ],
+          "claim": "Use `with openai_client() as client:` for repeated calls. Text streams are lazy, validate completion, and close their responses on exhaustion or explicit closure. Use `contextlib.closing` if iteration may stop early. Handle exceptions even after receiving partial text.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            51,
+            51
+          ],
+          "claim": "Functional helpers close clients they create and leave supplied clients open. Class-level raw streaming returns an SDK stream: callers close it and validate events themselves.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            53,
+            53
+          ],
+          "claim": "## Verification",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            55,
+            57
+          ],
+          "claim": "```bash\npython -B -m unittest discover -s tests -v\n```",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            59,
+            59
+          ],
+          "claim": "The 25 offline tests use an in-memory HTTP transport. They passed on Python 3.12.3 with SDK 3.66.0 and PyYAML 6.0.4. Native Python 3.10 and live API behavior were not tested; the enum fallback is tested by emulation. Do not describe these tests as live API validation.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        }
+      ]
+    },
+    {
+      "path": "CHANGELOG.md",
+      "bytes": 2869,
+      "sha256": "0dad404aaea2e2ef9c75b332e4619fb4e82fcd5e1ea6b1b43d1a107a4f8b467c",
+      "tracked": true,
+      "encoding": "utf-8",
+      "bom": false,
+      "crlf": 0,
+      "lf": 41,
+      "claims": [
+        {
+          "lines": [
+            1,
+            1
+          ],
+          "claim": "# Changelog",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            3,
+            3
+          ],
+          "claim": "## 2.0.1 - 2026-12-08",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            5,
+            5
+          ],
+          "claim": "Adds Responses API support and fixes model routing, configuration inheritance, and streaming resource handling. See the migration notes below when upgrading from 1.0.0.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            7,
+            7
+          ],
+          "claim": "### Changed",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            9,
+            9
+          ],
+          "claim": "- Text, structured JSON, and web search use the Responses API.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            10,
+            10
+          ],
+          "claim": "- Default text and capable-routing model: `gpt-6.2-sol`; cheap-routing model: `gpt-6-luna`; search model: `gpt-6.2-astra`.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            11,
+            11
+          ],
+          "claim": "- Structured output formats map to `text.format`; output limits map to `max_output_tokens`.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            12,
+            12
+          ],
+          "claim": "- Stable system guidance becomes developer input for prompt caching. Per-request `instructions` remain available.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            13,
+            13
+          ],
+          "claim": "- The SDK owns transport retries. Defaults are a 600-second timeout and two additional retries.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            14,
+            14
+          ],
+          "claim": "- Model lifecycle information and parameter restrictions reflect the December 2026 reference data.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            15,
+            15
+          ],
+          "claim": "- Added dependency requirements, offline regression tests, and installation/API documentation.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            17,
+            17
+          ],
+          "claim": "### Fixed",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            19,
+            19
+          ],
+          "claim": "- Text streams report failed/incomplete responses, refusals, and missing completion.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            20,
+            20
+          ],
+          "claim": "- Early stream closure and request failures release owned resources; unconsumed streams create no HTTP request.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            21,
+            21
+          ],
+          "claim": "- Python 3.10 enum fallback serializes option values correctly.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            22,
+            22
+          ],
+          "claim": "- Functional web search honors configured tool choice and context size.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            23,
+            23
+          ],
+          "claim": "- Registered snapshot IDs cannot bypass shutdown checks.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            24,
+            24
+          ],
+          "claim": "- Equivalent prompt and message inputs use the same routing logic.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            25,
+            25
+          ],
+          "claim": "- JSON escalation checks the actual selected model and avoids repeating the capable model.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            26,
+            26
+          ],
+          "claim": "- `defaults.temperature` is preserved when a more specific value is absent.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            28,
+            28
+          ],
+          "claim": "### Migrating from 1.0",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            30,
+            30
+          ],
+          "claim": "- Review extra kwargs: `n`, `seed`, `stop`, frequency/presence penalties, `logit_bias`, and top-level `logprobs` are rejected on the Responses path.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            31,
+            31
+          ],
+          "claim": "- Remove sampling parameters unless the model supports effort `none` and that effort is selected. The default models use reasoning effort `medium`.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            32,
+            32
+          ],
+          "claim": "- Review timeout and retry assumptions: retries are SDK additional attempts, and a timeout is not a total request/retry deadline.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            33,
+            33
+          ],
+          "claim": "- Treat a stream as successful only after normal exhaustion. Partial text may precede an exception; explicitly close iterators if stopping early.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            34,
+            34
+          ],
+          "claim": "- Persistent system/developer guidance now remains in history when using `previous_response_id`. Send it once; use `instructions=` for guidance that applies to only one request.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            35,
+            35
+          ],
+          "claim": "- Omitted search options now use YAML configuration. Pass explicit values to override it.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            36,
+            36
+          ],
+          "claim": "- Select a supported Responses model instead of Chat Completions search or shutdown model IDs.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            37,
+            37
+          ],
+          "claim": "- `resolve_snapshot=True` resolves registry IDs; it does not guarantee identical outputs.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            39,
+            39
+          ],
+          "claim": "### Validation",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        },
+        {
+          "lines": [
+            41,
+            41
+          ],
+          "claim": "25 regression tests passed on Python 3.12.3 with OpenAI SDK 3.66.0 and PyYAML 6.0.4. Ruff checks passed. Tests use an in-memory HTTP transport; no paid API requests were made. Python 3.10 enum fallback was emulated, not run under a native Python 3.10 interpreter.",
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions"
+        }
+      ]
+    },
+    {
+      "path": "MODEL_REFERENCE.md",
+      "bytes": 7591,
+      "sha256": "0e2e2a719a49ab8583a16797953c3cdd49c39b7c6e38f7db95eb0612344e2f61",
+      "tracked": true,
+      "encoding": "utf-8",
+      "bom": false,
+      "crlf": 0,
+      "lf": 93,
+      "claims": [
+        {
+          "lines": [
+            1,
+            1
+          ],
+          "claim": "# OpenAI model reference",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            3,
+            3
+          ],
+          "claim": "**Checked December 8, 2026 | OpenAI API catalog | OpenAI Smart Client 2.0.1**",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            5,
+            5
+          ],
+          "claim": "[README](README.md) | [API reference](OPENAI_CLIENT_DOC.md)",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            7,
+            7
+          ],
+          "claim": "This reference covers named models and aliases in the current official catalog. Dated snapshots and custom fine-tuned models are omitted. Account access can differ from the public catalog. The sections below distinguish current choices, earlier models still listed, and announced retirements.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            9,
+            9
+          ],
+          "claim": "## Models registered in this client",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            11,
+            11
+          ],
+          "claim": "| Model ID | Main use | Use in this project |",
+          "category": "judgment",
+          "enforcement_or_basis": "ablation candidate; task selection and model trade-offs"
+        },
+        {
+          "lines": [
+            12,
+            12
+          ],
+          "claim": "| --- | --- | --- |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            13,
+            13
+          ],
+          "claim": "| `gpt-6.2-sol` | General work, coding, and agents | Default text/JSON model and capable automatic-routing model |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            14,
+            14
+          ],
+          "claim": "| `gpt-6.2-astra` | Demanding reasoning, coding, and research | Default web-search model; also selectable for text/JSON |",
+          "category": "judgment",
+          "enforcement_or_basis": "ablation candidate; task selection and model trade-offs"
+        },
+        {
+          "lines": [
+            15,
+            15
+          ],
+          "claim": "| `gpt-6.1-terra` | Visual reasoning, computer use, and writing | Selectable for text/JSON; visual and computer-use workflows require caller-managed integration |",
+          "category": "judgment",
+          "enforcement_or_basis": "ablation candidate; task selection and model trade-offs"
+        },
+        {
+          "lines": [
+            16,
+            16
+          ],
+          "claim": "| `gpt-6-luna` | Focused tasks with high request volume and cost constraints | Cheap automatic-routing model; selectable explicitly |",
+          "category": "judgment",
+          "enforcement_or_basis": "ablation candidate; task selection and model trade-offs"
+        },
+        {
+          "lines": [
+            17,
+            17
+          ],
+          "claim": "| `gpt-6.1-sol` | Earlier model for complex work | Registered alternative; the default is `gpt-6.2-sol` |",
+          "category": "judgment",
+          "enforcement_or_basis": "ablation candidate; task selection and model trade-offs"
+        },
+        {
+          "lines": [
+            19,
+            19
+          ],
+          "claim": "The first four are the catalog's featured models. Model capabilities extend beyond this wrapper's text helpers; a catalog entry does not mean that every modality or tool is implemented here. Source: [OpenAI model catalog](https://developers.openai.com/api/docs/models/all), checked December 8, 2026.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            21,
+            25
+          ],
+          "claim": "```python\nfrom openai_client_module import call_openai\ntext = call_openai(\"Explain the trade-offs in this design.\", model=\"gpt-6.2-sol\")\n```",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            27,
+            27
+          ],
+          "claim": "An explicit `model=` overrides automatic routing. The wrapper defaults to `reasoning.effort=\"medium\"`. GPT-6.2 Sol and Astra do not support effort `none` or sampling controls such as `temperature` and `top_p`. Source: [Using GPT-6.2](https://developers.openai.com/api/docs/guides/latest-model), checked December 8, 2026.",
+          "category": "judgment",
+          "enforcement_or_basis": "ablation candidate; task selection and model trade-offs"
+        },
+        {
+          "lines": [
+            29,
+            29
+          ],
+          "claim": "## Other text models still listed",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            31,
+            31
+          ],
+          "claim": "These are additional catalog entries, not the current defaults of this project. They are outside its built-in model registry. The wrapper passes unknown IDs to the SDK, so model-specific parameter compatibility and access must be checked before use.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            33,
+            33
+          ],
+          "claim": "| Model IDs | Catalog role |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            34,
+            34
+          ],
+          "claim": "| --- | --- |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            35,
+            35
+          ],
+          "claim": "| `gpt-6-astra`, `gpt-6-sol` | Earlier GPT-6 models for reasoning, coding, and agent workflows |",
+          "category": "judgment",
+          "enforcement_or_basis": "ablation candidate; task selection and model trade-offs"
+        },
+        {
+          "lines": [
+            36,
+            36
+          ],
+          "claim": "| `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna` | Earlier family spanning complex work, balanced cost, and high-volume tasks |",
+          "category": "judgment",
+          "enforcement_or_basis": "ablation candidate; task selection and model trade-offs"
+        },
+        {
+          "lines": [
+            37,
+            37
+          ],
+          "claim": "| `gpt-5.5`, `gpt-5.5-pro` | Earlier general-purpose models and their Pro variant |",
+          "category": "judgment",
+          "enforcement_or_basis": "ablation candidate; task selection and model trade-offs"
+        },
+        {
+          "lines": [
+            38,
+            38
+          ],
+          "claim": "| `gpt-5.4`, `gpt-5.4-pro`, `gpt-5.4-mini` | Earlier general-purpose models with Pro and mini variants |",
+          "category": "judgment",
+          "enforcement_or_basis": "ablation candidate; task selection and model trade-offs"
+        },
+        {
+          "lines": [
+            39,
+            39
+          ],
+          "claim": "| `gpt-5.2`, `gpt-5.2-pro` | Previous flagship model and its Pro variant |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            41,
+            41
+          ],
+          "claim": "The catalog also lists `chat-latest`, a changing alias for the ChatGPT Instant model, and explicitly does not recommend ChatGPT models for API use. Source: [OpenAI model catalog](https://developers.openai.com/api/docs/models/all), checked December 8, 2026.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            43,
+            43
+          ],
+          "claim": "## Specialized models",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            45,
+            45
+          ],
+          "claim": "The catalog lists the following models outside its deprecated section. Image generation, audio, embeddings, and moderation need their corresponding API integrations; this package provides no dedicated helpers for them. Specialized reasoning models also require checking access and model-specific options.",
+          "category": "judgment",
+          "enforcement_or_basis": "ablation candidate; task selection and model trade-offs"
+        },
+        {
+          "lines": [
+            47,
+            47
+          ],
+          "claim": "| Task | Model IDs | Purpose |",
+          "category": "judgment",
+          "enforcement_or_basis": "ablation candidate; task selection and model trade-offs"
+        },
+        {
+          "lines": [
+            48,
+            48
+          ],
+          "claim": "| --- | --- | --- |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            49,
+            49
+          ],
+          "claim": "| Image generation and editing | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | Detailed visual work or faster iteration |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            50,
+            50
+          ],
+          "claim": "| Earlier image generation and editing | `gpt-image-2.5-sunburst`, `gpt-image-2.5-flare` | Earlier image-model generation still listed |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            51,
+            51
+          ],
+          "claim": "| Full-duplex voice | `gpt-live-1.1` | Multilingual spoken conversations |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            52,
+            52
+          ],
+          "claim": "| Realtime audio and tool use | `gpt-realtime-2.1`, `gpt-realtime-2.1-mini` | Voice interactions with reasoning and tools |",
+          "category": "judgment",
+          "enforcement_or_basis": "ablation candidate; task selection and model trade-offs"
+        },
+        {
+          "lines": [
+            53,
+            53
+          ],
+          "claim": "| Other audio models | `gpt-realtime-1.5`, `gpt-audio-1.5` | Audio input/output; `gpt-audio-1.5` uses Chat Completions |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            54,
+            54
+          ],
+          "claim": "| Streaming speech translation | `gpt-realtime-translate` | Speech-to-speech translation |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            55,
+            55
+          ],
+          "claim": "| Realtime transcription | `gpt-live-transcribe`, `gpt-realtime-whisper` | Streaming speech-to-text |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            56,
+            56
+          ],
+          "claim": "| File and Realtime transcription | `gpt-transcribe` | Speech-to-text |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            57,
+            57
+          ],
+          "claim": "| Text embeddings | `text-embedding-3-large`, `text-embedding-3-small` | Vector representations for retrieval and similarity |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            58,
+            58
+          ],
+          "claim": "| Earlier text embeddings | `text-embedding-ada-002` | Older embedding model still listed |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            59,
+            59
+          ],
+          "claim": "| Moderation | `omni-moderation-latest` | Classification of potentially harmful text and images |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            60,
+            60
+          ],
+          "claim": "| Authorized security research | `gpt-6-cyber`, `gpt-5.6-cyber` | Vulnerability research and security testing |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            61,
+            61
+          ],
+          "claim": "| Life sciences | `gpt-rosalind-research` | Research reasoning for approved organizations |",
+          "category": "judgment",
+          "enforcement_or_basis": "ablation candidate; task selection and model trade-offs"
+        },
+        {
+          "lines": [
+            62,
+            62
+          ],
+          "claim": "| Open weights | `gpt-oss-120b`, `gpt-oss-20b` | Downloadable model weights under Apache 2.0; deployment is a separate integration |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            64,
+            64
+          ],
+          "claim": "Source: [OpenAI model catalog](https://developers.openai.com/api/docs/models/all), checked December 8, 2026. The open-weight entries are included for reference; their presence in the catalog is not a promise of hosted API access.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            66,
+            66
+          ],
+          "claim": "## Web search",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            68,
+            68
+          ],
+          "claim": "For this client, use `call_openai_web_search()` with `gpt-6.2-astra`; it sends the Responses `web_search` tool. Web search is a tool-enabled workflow, not a separate GPT-6 search-model ID.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            70,
+            70
+          ],
+          "claim": "OpenAI still documents `gpt-5-search-api` for existing Chat Completions search integrations. This client retains that ID as a registry reference but rejects it in both call paths because it uses Responses. Source: [OpenAI web-search guide](https://developers.openai.com/api/docs/guides/tools-web-search), checked December 8, 2026.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            72,
+            72
+          ],
+          "claim": "## Retirement dates to check before migration",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            74,
+            74
+          ],
+          "claim": "**Deprecated** means retirement is announced but requests can continue until shutdown. **Shutdown** means the standard API no longer accepts requests. These models are not current choices for new integrations.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            76,
+            76
+          ],
+          "claim": "| Announced shutdown | Affected models or aliases |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            77,
+            77
+          ],
+          "claim": "| --- | --- |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            78,
+            78
+          ],
+          "claim": "| December 11, 2026 | `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5-pro`, `o3`, `o3-pro` |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            79,
+            79
+          ],
+          "claim": "| January 6, 2027 | `tts-1`, `tts-1-hd`, `gpt-4o-mini-tts` |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            80,
+            80
+          ],
+          "claim": "| January 14, 2027 | Registered `gpt-4o`, `gpt-4o-mini`, `gpt-4.1`, and `gpt-4.1-mini` snapshots |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            81,
+            81
+          ],
+          "claim": "| January 20, 2027 | `gpt-realtime`, `gpt-audio`, `gpt-realtime-mini`, `gpt-audio-mini` |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            82,
+            82
+          ],
+          "claim": "| February 10, 2027 | `gpt-image-2` |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            83,
+            83
+          ],
+          "claim": "| February 26, 2027 | `whisper-1`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe`, `gpt-4o-transcribe-diarize` |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            84,
+            84
+          ],
+          "claim": "| April 1, 2027 | `gpt-5.1`, `gpt-5.3-codex`, `gpt-5.4-nano` |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            85,
+            85
+          ],
+          "claim": "| June 1, 2027 | `gpt-live-1`, `gpt-realtime-2` |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            87,
+            87
+          ],
+          "claim": "This is a selected migration checklist, not every affected snapshot. Registered `o3-mini`, `o4-mini`, search-preview, and deep-research models are already shut down and are blocked by this client. Other deprecated IDs outside the local registry are not automatically blocked. Source: [OpenAI deprecations](https://developers.openai.com/api/docs/deprecations), checked December 8, 2026.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            89,
+            89
+          ],
+          "claim": "## Checking your account",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            91,
+            91
+          ],
+          "claim": "Use the authenticated [`GET /v1/models` endpoint](https://developers.openai.com/api/reference/resources/models/methods/list) to inspect models available to the API credentials you intend to use. Check any published shutdown date and the model's documented endpoint and parameters before selecting it. Being listed does not establish compatibility with every client method.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        },
+        {
+          "lines": [
+            93,
+            93
+          ],
+          "claim": "This document is a dated reference. The Python registry is a smaller, separately maintained set; changing this document does not add runtime support or change the default models.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "data/models.json; scripts/model_data.py; ModelDataTests"
+        }
+      ]
+    },
+    {
+      "path": "OPENAI_CLIENT_DOC.md",
+      "bytes": 16157,
+      "sha256": "4395b10d0c5793c1575e59a447829c9dfc3769df7003275fb1628937d0dfb4af",
+      "tracked": true,
+      "encoding": "utf-8",
+      "bom": false,
+      "crlf": 255,
+      "lf": 255,
+      "claims": [
+        {
+          "lines": [
+            1,
+            1
+          ],
+          "claim": "# OpenAI Smart Client API reference",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            3,
+            3
+          ],
+          "claim": "**Version 2.0.1 | verified December 8, 2026 | Python 3.10+**",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            5,
+            5
+          ],
+          "claim": "[README](README.md) | [Model reference](MODEL_REFERENCE.md) | [Changelog](CHANGELOG.md) | [Agent instructions](00_AGENT_INSTRUCTIONS.md)",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            7,
+            7
+          ],
+          "claim": "## Import and configuration",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            9,
+            9
+          ],
+          "claim": "Import the directory as a package, for example `openai_client_module`. See the README for cloning and environment setup.",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            11,
+            11
+          ],
+          "claim": "Functional calls and `openai_client()` load YAML unless a configuration or reusable client is supplied. Configuration precedence is `client` > explicit `config` > explicit `config_path` > automatic YAML discovery > dataclass defaults. Automatic discovery checks `OPENAI_CONFIG_PATH`, the current directory, then the module directory.",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            13,
+            13
+          ],
+          "claim": "`OpenAIClient(config=None)` itself uses dataclass defaults and does not discover YAML. Use `OpenAIConfig.from_yaml()` to load a configuration explicitly. Missing explicit files raise `FileNotFoundError`; malformed explicit YAML raises `yaml.YAMLError`. Automatic loading falls back to defaults for missing files and logs malformed YAML before falling back.",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            15,
+            15
+          ],
+          "claim": "The constructor uses `config.api_key` when provided, otherwise `OPENAI_API_KEY`. The YAML loader ignores keys in YAML and reads the environment. `.env` files are not loaded automatically. Never commit credentials.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            17,
+            17
+          ],
+          "claim": "## Functional API",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            19,
+            19
+          ],
+          "claim": "The signatures below match the implementation. Import `Any`, `Iterator`, `Path`, and the exported configuration/message types if using these signatures in annotations.",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            21,
+            21
+          ],
+          "claim": "### call_openai",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            23,
+            41
+          ],
+          "claim": "```python\ndef call_openai(\n    prompt: str | None = None,\n    system_prompt: str | None = None,\n    messages: list[Message] | None = None,\n    model: str | None = None,\n    temperature: float | None = None,\n    max_completion_tokens: int | None = None,\n    max_tokens: int | None = None,\n    stream: bool = False,\n    return_raw: bool = False,\n    auto_model: bool = False,\n    resolve_snapshot: bool = False,\n    config: OpenAIConfig | None = None,\n    config_path: str | Path | None = None,\n    client: OpenAIClient | None = None,\n    **kwargs: Any,\n) -> str | Iterator[str] | Any: ...\n```",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            43,
+            43
+          ],
+          "claim": "Provide `prompt` with an optional `system_prompt`, or `messages`. When `messages` is provided, it takes precedence over both prompt arguments. Content is text-only unless `return_raw=True`.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            45,
+            45
+          ],
+          "claim": "- `system` messages become `developer` messages in Responses `input`. Existing developer, user, and assistant messages retain their order. At least one user or assistant message is required.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            46,
+            46
+          ],
+          "claim": "- Top-level `instructions=` remains available for current-request guidance. Reusable developer messages are eligible for prompt caching; with `previous_response_id`, send persistent guidance only on the first request.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            47,
+            47
+          ],
+          "claim": "- `max_completion_tokens` maps to `max_output_tokens`. The deprecated `max_tokens` alias emits `DeprecationWarning`; `max_completion_tokens` takes precedence over that alias.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            48,
+            48
+          ],
+          "claim": "- An explicit `model=` wins over `auto_model=True`. Otherwise automatic routing chooses the model before request construction.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            49,
+            49
+          ],
+          "claim": "- `resolve_snapshot=True` uses the registry snapshot ID. Some entries map to the same ID; this option does not guarantee deterministic output.",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            50,
+            50
+          ],
+          "claim": "- Extra supported Responses SDK arguments are passed through. The wrapper supplies `input` from prompt/messages rather than accepting a separate input transcript through kwargs.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            52,
+            52
+          ],
+          "claim": "| Options | Functional return value |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            53,
+            53
+          ],
+          "claim": "| --- | --- |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            54,
+            54
+          ],
+          "claim": "| Default | `str` |",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            55,
+            55
+          ],
+          "claim": "| `stream=True` | Lazy iterator of text deltas |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            56,
+            56
+          ],
+          "claim": "| `return_raw=True` | SDK Response object |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            57,
+            57
+          ],
+          "claim": "| Both options | Lazy iterator of SDK stream events |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            59,
+            59
+          ],
+          "claim": "The class method `OpenAIClient.call(stream=True, return_raw=True)` returns the actual SDK stream; its caller owns stream closure and event validation. Raw responses and events are not checked for completion by the wrapper.",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            61,
+            61
+          ],
+          "claim": "### call_openai_structured",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            63,
+            81
+          ],
+          "claim": "```python\ndef call_openai_structured(\n    prompt: str | None = None,\n    system_prompt: str | None = None,\n    messages: list[Message] | None = None,\n    *,\n    response_format: dict[str, Any],\n    parse: bool = True,\n    model: str | None = None,\n    temperature: float | None = None,\n    max_completion_tokens: int | None = None,\n    auto_model: bool = False,\n    resolve_snapshot: bool = False,\n    config: OpenAIConfig | None = None,\n    config_path: str | Path | None = None,\n    client: OpenAIClient | None = None,\n    **kwargs: Any,\n) -> Any: ...\n```",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            83,
+            83
+          ],
+          "claim": "Pass `response_format={\"type\": \"json_schema\", \"json_schema\": {\"name\": ..., \"schema\": ..., \"strict\": True}}`. It is converted to Responses `text.format`. `json_object` is accepted with `UserWarning`; it constrains JSON syntax, not the schema.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            85,
+            85
+          ],
+          "claim": "`parse=True` applies `parse_json()` after receiving a complete textual response. There is no second local JSON Schema validator. `parse=False` returns the JSON text. Streaming is rejected.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            87,
+            87
+          ],
+          "claim": "`auto_escalate=True` can be passed through kwargs. Invalid JSON can then cause one additional request to the capable model. The actual selected model, including automatic routing and `defaults.model`, is considered; the same capable model is not called again. This is separate from SDK transport retries. Refusals and incomplete responses raise before JSON escalation.",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            89,
+            89
+          ],
+          "claim": "### call_openai_web_search",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            91,
+            108
+          ],
+          "claim": "```python\ndef call_openai_web_search(\n    prompt: str | None = None,\n    system_prompt: str | None = None,\n    messages: list[Message] | None = None,\n    model: str | None = None,\n    tool_choice: ToolChoice | str | None = None,\n    search_context_size: SearchContextSize | str | None = None,\n    user_location: dict[str, Any] | None = None,\n    include_sources: bool = False,\n    return_raw: bool = False,\n    resolve_snapshot: bool = False,\n    config: OpenAIConfig | None = None,\n    config_path: str | Path | None = None,\n    client: OpenAIClient | None = None,\n    **kwargs: Any,\n) -> str | Any: ...\n```",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            110,
+            110
+          ],
+          "claim": "The model defaults to `web_search.model`, then the general configuration model when the search model is unset. `WebSearchConfig()` supplies `gpt-6.2-astra` by default.",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            112,
+            112
+          ],
+          "claim": "Omitted `tool_choice`, `search_context_size`, and `user_location` inherit search configuration. Explicit options override it. Tool choice is `auto`, `required`, or `none`; context size is `low`, `medium`, or `high`. The client builds one `web_search` tool. `filters`, `external_web_access`, and `return_token_budget` kwargs are moved onto that tool object.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            114,
+            114
+          ],
+          "claim": "`include_sources=True` adds `web_search_call.action.sources` to `include`. Use `return_raw=True` to access source metadata. `extract_web_sources(response)` reads the full source list; `extract_url_citations(response)` reads inline citation annotations. Neither helper fetches URLs.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            116,
+            116
+          ],
+          "claim": "Search streaming and caller-supplied `tools` are rejected. `gpt-5-search-api` is not supported by this Responses-only path; select a Responses-compatible model instead.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            118,
+            118
+          ],
+          "claim": "### call_openai_markdown",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            120,
+            127
+          ],
+          "claim": "```python\ndef call_openai_markdown(\n    prompt: str | None = None,\n    system_prompt: str | None = None,\n    messages: list[Message] | None = None,\n    **kwargs: Any,\n) -> str: ...\n```",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            129,
+            129
+          ],
+          "claim": "Adds a Markdown instruction and returns text. Passing `response_format` in kwargs is rejected. This helper expects a string result; use `call_openai()` for streaming or raw responses.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            131,
+            131
+          ],
+          "claim": "## Reusable client and streaming lifecycle",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            133,
+            133
+          ],
+          "claim": "Use `with openai_client(config=..., config_path=...) as client:` for repeated calls. This reuses connections for sequential requests; it does not submit an OpenAI Batch job. `OpenAIClient` exposes `call`, `call_structured`, `call_web_search`, and `close`.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            135,
+            135
+          ],
+          "claim": "A text stream starts its HTTP request on first iteration. The functional API also delays construction of an owned client until iteration. It closes the stream and owned client on exhaustion, explicit iterator closure, or failure. A client passed by the caller remains open.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            137,
+            145
+          ],
+          "claim": "```python\nfrom contextlib import closing\nfrom openai_client_module import openai_client\nwith openai_client() as client:\n    with closing(client.call(\"Explain iterators.\", stream=True)) as parts:\n        for part in parts:\n            print(part, end=\"\", flush=True)\n```",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            147,
+            147
+          ],
+          "claim": "Text streams require `response.completed`. They raise for failed/incomplete responses, refusals, explicit error events, and termination without completion. A stream may already have yielded text before failing; do not treat that text as a successful complete answer. A plain `break` does not guarantee immediate iterator closure; use `closing` when stopping early.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            149,
+            149
+          ],
+          "claim": "## Configuration types",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            151,
+            172
+          ],
+          "claim": "```python\n@dataclass\nclass OpenAIConfig:\n    api_key: str | None = None\n    model: str = \"gpt-6.2-sol\"\n    temperature: float | None = None\n    max_completion_tokens: int | None = None\n    timeout: float = 600.0\n    max_retries: int = 2\n    base_url: str | None = None\n    organization: str | None = None\n    defaults: dict[str, Any] | None = None\n    web_search: WebSearchConfig | None = None\n    reasoning_effort: str | None = \"medium\"\n@dataclass\nclass WebSearchConfig:\n    tool_choice: Literal[\"auto\", \"required\", \"none\"] = \"auto\"\n    search_context_size: Literal[\"low\", \"medium\", \"high\"] = \"medium\"\n    user_location: dict[str, Any] | None = None\n    model: str | None = \"gpt-6.2-astra\"\n```",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            174,
+            174
+          ],
+          "claim": "`defaults` supplies extra Responses arguments; explicit call kwargs override matching keys. For temperature, precedence is an explicit call value, then non-null `config.temperature`, then `defaults.temperature`. Reasoning configuration uses the Responses `reasoning` object; the flat `reasoning_effort` convenience argument is translated to `reasoning.effort`. Set `config.reasoning_effort=None` to omit the configured default.",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            176,
+            176
+          ],
+          "claim": "## Message and model types",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            178,
+            178
+          ],
+          "claim": "`Message` is a `TypedDict` with `role` (`system`, `developer`, `user`, `assistant`) and text `content`. The optional legacy `name` field is not transmitted.",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            180,
+            180
+          ],
+          "claim": "`ModelInfo` contains `snapshot`, `category`, input/output/cached-input prices per million tokens, `lifecycle`, `shutdown_date`, `supports_reasoning_effort_none`, and `notes`. Prices describe Standard short-context reference rates; they are not a full billing calculator and exclude cache-write, tool, tier, and long-context charges.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            182,
+            182
+          ],
+          "claim": "## Model registry",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            184,
+            184
+          ],
+          "claim": "The [OpenAI model reference](MODEL_REFERENCE.md) covers the wider catalog, including specialized models and retirement dates, as checked on December 8, 2026. The table below describes only the registry implemented by this client.",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            186,
+            186
+          ],
+          "claim": "| State in the December 2026 registry | IDs | Client behavior |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            187,
+            187
+          ],
+          "claim": "| --- | --- | --- |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            188,
+            188
+          ],
+          "claim": "| Active text/reasoning | `gpt-6-luna`, `gpt-6.1-terra`, `gpt-6.1-sol`, `gpt-6.2-sol`, `gpt-6.2-astra` | Accepted, subject to API/account support |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            189,
+            189
+          ],
+          "claim": "| Chat Completions search reference | `gpt-5-search-api` | Rejected by both call paths |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            190,
+            190
+          ],
+          "claim": "| Deprecated; shutdown announced for January 14, 2027 | `gpt-4o`, `gpt-4o-mini`, `gpt-4.1`, `gpt-4.1-mini` | Warning, request allowed |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            191,
+            191
+          ],
+          "claim": "| Shutdown | Registered search previews, deep-research models, `o3-mini`, `o4-mini` | `ValueError` before the request |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            193,
+            193
+          ],
+          "claim": "Lifecycle lookup recognizes registry aliases and their exact registered snapshots, including after `resolve_snapshot=True`. Unknown model IDs are passed to the SDK; this registry is not an exhaustive allowlist or a live model-discovery service. Lifecycle states are static and must be maintained as models retire.",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            195,
+            195
+          ],
+          "claim": "`MODELS_ALL`, `MODELS_STANDARD`, `MODELS_SEARCH`, and `MODELS_DEEP_RESEARCH` are alias-to-snapshot maps. Their category names do not guarantee that every listed model is callable. `warn_model_lifecycle()` logs lifecycle information.",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            197,
+            197
+          ],
+          "claim": "## Routing",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            199,
+            199
+          ],
+          "claim": "`choose_model(system_prompt=\"\", user_prompt=\"\", attachments_text=\"\", *, strict_schema=False, cfg=RoutingConfig())` applies these rules in order:",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            201,
+            204
+          ],
+          "claim": "1. Estimated tokens at or above `token_threshold`: capable model.\n2. `strict_schema` with `force_capable_on_strict_schema`: capable model.\n3. At least two configured keyword hits in an instruction block of sufficient length: capable model.\n4. Otherwise: cheap model.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            206,
+            206
+          ],
+          "claim": "Defaults are `gpt-6-luna`, `gpt-6.2-sol`, `token_threshold=922001`, and `instruction_chars_threshold=1800`. The wrapper treats the presence of `response_format` or `text` call arguments as an output-format routing signal; it does not inspect schema complexity.",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            208,
+            208
+          ],
+          "claim": "The default token threshold is above the documented 922000-token maximum input of both routing models. It is not a context-limit validator. `estimate_tokens()` is a character-based heuristic (ASCII about four characters/token, other characters about two); it is not a tokenizer. Lower the threshold in a custom `RoutingConfig` if length should affect your policy. Routing to the capable model does not increase these models' documented input window.",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            210,
+            210
+          ],
+          "claim": "Equivalent prompt/system-prompt and message-list inputs use the same routing logic. System/developer and user text contribute to instruction complexity; assistant history contributes to the total token estimate.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            212,
+            212
+          ],
+          "claim": "`maybe_escalate(text, strict_schema=True)` returns the capable model when JSON parsing fails, otherwise `None`. It does not validate JSON against a schema.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            214,
+            214
+          ],
+          "claim": "## Errors and unsupported parameters",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            216,
+            216
+          ],
+          "claim": "The OpenAI SDK owns transport retries. `max_retries=2` means up to two additional attempts; no application retry loop wraps them. Streaming is not restarted after text has been delivered. `timeout=600.0` configures the SDK timeout, not an overall wall-clock deadline across retries.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            218,
+            218
+          ],
+          "claim": "| Condition | Behavior |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            219,
+            219
+          ],
+          "claim": "| --- | --- |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            220,
+            220
+          ],
+          "claim": "| Invalid messages, conflicting formats, or forbidden text-mode tools | `ValueError` |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            221,
+            221
+          ],
+          "claim": "| Failed/incomplete response, refusal, missing completion, or empty text | `ValueError` in text mode |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            222,
+            222
+          ],
+          "claim": "| Explicit stream error event | `RuntimeError`, or an SDK exception if the SDK handles it first |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            223,
+            223
+          ],
+          "claim": "| Invalid JSON | `ValueError` from `parse_json`, including a response snippet |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            224,
+            224
+          ],
+          "claim": "| API/connection error | SDK exception propagates |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            225,
+            225
+          ],
+          "claim": "| `background=True` without `return_raw=True` | `ValueError`; no polling is implemented |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            226,
+            226
+          ],
+          "claim": "| Shutdown model or Chat Completions search model | `ValueError` before a request |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            227,
+            227
+          ],
+          "claim": "| Chat-only `n`, `seed`, `stop`, penalties, `logit_bias`, `logprobs` | `ValueError` |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            228,
+            228
+          ],
+          "claim": "| Sampling parameters on registered active GPT-6 with effort other than `none` | `ValueError` |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            229,
+            229
+          ],
+          "claim": "| Effort `none` on a registered model that disallows it | `ValueError` |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            231,
+            231
+          ],
+          "claim": "Plain text mode rejects tools, tool choice, function calling, and audio-related kwargs. Raw mode bypasses the text-only guard, but callers must handle tool events/results themselves. `prompt_cache_options` can be passed through to the SDK. See the current prompt-caching guide before using legacy cache parameters.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            233,
+            233
+          ],
+          "claim": "## CLI and verification",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            235,
+            235
+          ],
+          "claim": "Run the CLI from the parent of the importable package directory:",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            237,
+            241
+          ],
+          "claim": "```bash\npython -m openai_client_module.openai_api \"Explain decorators\"\npython -m openai_client_module.openai_api --search \"Latest Python news\"\npython -m openai_client_module.openai_api --json \"Return JSON with a greeting\"\n```",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            243,
+            243
+          ],
+          "claim": "The CLI uses Markdown, search, or legacy JSON-object mode respectively. Live commands require credentials and incur API usage.",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            245,
+            245
+          ],
+          "claim": "Run offline tests from the module directory with `python -B -m unittest discover -s tests -v`. The 25 tests cover streaming and cleanup, search configuration, routing and escalation, snapshots, request formatting, and the Python 3.10 enum fallback. Verified with Python 3.12.3, OpenAI SDK 3.66.0, and PyYAML 6.0.4. No live API or native Python 3.10 run was performed.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            247,
+            247
+          ],
+          "claim": "## Official references",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            249,
+            249
+          ],
+          "claim": "Checked December 8, 2026:",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            251,
+            251
+          ],
+          "claim": "- [Responses migration](https://developers.openai.com/api/docs/guides/migrate-to-responses): request and output formats.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            252,
+            252
+          ],
+          "claim": "- [Using GPT-6.2](https://developers.openai.com/api/docs/guides/latest-model): reasoning and parameter compatibility.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            253,
+            253
+          ],
+          "claim": "- [Prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching): reusable instructions and cache eligibility.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            254,
+            254
+          ],
+          "claim": "- [Web search](https://developers.openai.com/api/docs/guides/tools-web-search): tools, sources, and options.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            255,
+            255
+          ],
+          "claim": "- [Deprecations](https://developers.openai.com/api/docs/deprecations): model shutdown schedules.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        }
+      ]
+    },
+    {
+      "path": "README.md",
+      "bytes": 7756,
+      "sha256": "441a57c9829acf3a4246eaefb8a53fc29a1f0765caea2e3b84ee53026c589c60",
+      "tracked": true,
+      "encoding": "utf-8",
+      "bom": false,
+      "crlf": 184,
+      "lf": 184,
+      "claims": [
+        {
+          "lines": [
+            1,
+            1
+          ],
+          "claim": "# OpenAI Smart Client",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            3,
+            3
+          ],
+          "claim": "A synchronous Python wrapper around the OpenAI Responses API for text, streaming, structured JSON, and web search.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            5,
+            5
+          ],
+          "claim": "**Version 2.0.1 | December 8, 2026 | Python 3.10+**",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            7,
+            7
+          ],
+          "claim": "[API reference](OPENAI_CLIENT_DOC.md) | [Model reference](MODEL_REFERENCE.md) | [Changelog and migration notes](CHANGELOG.md) | [Agent instructions](00_AGENT_INSTRUCTIONS.md)",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            9,
+            9
+          ],
+          "claim": "## Installation",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            11,
+            11
+          ],
+          "claim": "Clone into a directory that can be imported as a Python package:",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            13,
+            16
+          ],
+          "claim": "```bash\ngit clone https://github.com/kreslavskii/openai_smart_client.git openai_client_module\npython -m pip install -r openai_client_module/requirements.txt\n```",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            18,
+            18
+          ],
+          "claim": "Run your application from the parent directory, or put that parent directory on `PYTHONPATH`. You can also copy the module folder into an existing project. This repository is a source module; it has no `pip install .` package configuration.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            20,
+            20
+          ],
+          "claim": "Set `OPENAI_API_KEY` before running API examples. For PowerShell:",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            22,
+            24
+          ],
+          "claim": "```powershell\n$env:OPENAI_API_KEY = \"your-api-key\"\n```",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            26,
+            26
+          ],
+          "claim": "For Bash or zsh:",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            28,
+            30
+          ],
+          "claim": "```bash\nexport OPENAI_API_KEY=\"your-api-key\"\n```",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            32,
+            32
+          ],
+          "claim": "The module does not load `.env` files automatically. YAML API keys are ignored. Applications can alternatively pass `OpenAIConfig(api_key=...)` in memory.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            34,
+            34
+          ],
+          "claim": "## Quick start",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            36,
+            41
+          ],
+          "claim": "```python\nfrom openai_client_module import call_openai\ntext = call_openai(\"Explain Python decorators in one paragraph.\")\nprint(text)\n```",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            43,
+            43
+          ],
+          "claim": "| Workload | Default model |",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            44,
+            44
+          ],
+          "claim": "| --- | --- |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            45,
+            45
+          ],
+          "claim": "| Text and structured output | `gpt-6.2-sol` |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            46,
+            46
+          ],
+          "claim": "| Simple requests with `auto_model=True` | `gpt-6-luna` |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            47,
+            47
+          ],
+          "claim": "| Complex requests with `auto_model=True` | `gpt-6.2-sol` |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            48,
+            48
+          ],
+          "claim": "| Web search | `gpt-6.2-astra` |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            50,
+            50
+          ],
+          "claim": "See the [OpenAI model reference](MODEL_REFERENCE.md) for the current model catalog, task-specific choices, client compatibility, and retirement dates. Checked against official OpenAI documentation on December 8, 2026.",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            52,
+            52
+          ],
+          "claim": "## Streaming",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            54,
+            61
+          ],
+          "claim": "```python\nfrom contextlib import closing\nfrom openai_client_module import call_openai\nwith closing(call_openai(\"Explain generators.\", stream=True)) as parts:\n    for part in parts:\n        print(part, end=\"\", flush=True)\n```",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            63,
+            63
+          ],
+          "claim": "Text streaming starts on first iteration. It raises on failed or incomplete responses, refusals, and streams that end without `response.completed`. Partial text may already have been delivered before an error. Exhausting or closing the iterator releases its response; `closing` also handles an early `break`.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            65,
+            65
+          ],
+          "claim": "## Structured JSON",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            67,
+            91
+          ],
+          "claim": "```python\nfrom openai_client_module import call_openai_structured\nperson_format = {\n    \"type\": \"json_schema\",\n    \"json_schema\": {\n        \"name\": \"person\",\n        \"strict\": True,\n        \"schema\": {\n            \"type\": \"object\",\n            \"properties\": {\n                \"name\": {\"type\": \"string\"},\n                \"age\": {\"type\": \"integer\"},\n            },\n            \"required\": [\"name\", \"age\"],\n            \"additionalProperties\": False,\n        },\n    },\n}\nperson = call_openai_structured(\n    \"Create a fictional person.\", response_format=person_format\n)\nprint(person[\"name\"])\n```",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            93,
+            93
+          ],
+          "claim": "The client converts `response_format` to Responses `text.format` and parses the returned JSON. Schema enforcement belongs to the API. `parse=False` returns text. The older `json_object` format is accepted with a warning and does not enforce a schema.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            95,
+            95
+          ],
+          "claim": "## Web search and sources",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            97,
+            108
+          ],
+          "claim": "```python\nfrom openai_client_module import call_openai_web_search, extract_url_citations\nresponse = call_openai_web_search(\n    \"What changed in Python this week?\",\n    tool_choice=\"required\",\n    include_sources=True,\n    return_raw=True,\n)\nprint(response.output_text)\nprint(extract_url_citations(response))\n```",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            110,
+            110
+          ],
+          "claim": "Use `extract_web_sources(response)` for the full source list requested by `include_sources=True`. Omitted search options inherit the configuration. `tool_choice=\"auto\"` lets the model decide whether to search; `\"required\"` requires a tool call. This wrapper does not stream web-search responses.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            112,
+            112
+          ],
+          "claim": "## Reusing connections and selecting models",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            114,
+            120
+          ],
+          "claim": "```python\nfrom openai_client_module import openai_client\nwith openai_client() as client:\n    for prompt in [\"Explain a tuple.\", \"Explain a dictionary.\"]:\n        print(client.call(prompt, auto_model=True))\n```",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            122,
+            122
+          ],
+          "claim": "This reuses one HTTP client for sequential calls; it is not the OpenAI Batch API. An explicit `model=` takes precedence over automatic selection. Routing is a heuristic based on text length, output-format settings, and instruction keywords, not a measured quality guarantee.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            124,
+            124
+          ],
+          "claim": "For a custom policy, call `choose_model(..., cfg=RoutingConfig(...))` and pass the result as `model=`. Invalid JSON can trigger a second request only when `auto_escalate=True`; a request already using the capable model is not repeated by that mechanism.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            126,
+            126
+          ],
+          "claim": "## Configuration",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            128,
+            128
+          ],
+          "claim": "Functional calls and `openai_client()` search for `openai_config.yaml` in this order:",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            130,
+            132
+          ],
+          "claim": "1. `OPENAI_CONFIG_PATH`.\n2. The current directory.\n3. The module directory.",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            134,
+            146
+          ],
+          "claim": "```yaml\nmodel: \"gpt-6.2-sol\"\ntemperature: null\nmax_completion_tokens: null\ntimeout: 600.0\nmax_retries: 2\nreasoning_effort: medium\nweb_search:\n  model: \"gpt-6.2-astra\"\n  tool_choice: \"auto\"\n  search_context_size: \"medium\"\n```",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            148,
+            148
+          ],
+          "claim": "`OpenAIClient()` uses dataclass defaults; to load YAML directly, use `OpenAIClient(OpenAIConfig.from_yaml())`. When a reusable `client=` is supplied to a functional call, that client's configuration is used.",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            150,
+            150
+          ],
+          "claim": "- `max_retries` counts additional SDK attempts. There is no second retry loop.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            151,
+            151
+          ],
+          "claim": "- `max_completion_tokens` maps to `max_output_tokens`, including reasoning tokens.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            152,
+            152
+          ],
+          "claim": "- Active registered GPT-6 models default to `reasoning.effort=\"medium\"`. Sampling parameters require effort `none`, which `gpt-6.2-sol` and `gpt-6.2-astra` reject.",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            153,
+            153
+          ],
+          "claim": "- `system_prompt` becomes a developer message in `input`, making repeated guidance eligible for caching. Use `instructions=` for guidance specific to one request.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            154,
+            154
+          ],
+          "claim": "- With `previous_response_id`, send persistent developer guidance on the first request; it stays in history.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            155,
+            155
+          ],
+          "claim": "- Background jobs require `return_raw=True`; the wrapper does not poll them.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            157,
+            157
+          ],
+          "claim": "The registry includes deprecated models for migration and rejects registered shutdown aliases and snapshots before a request. `gpt-5-search-api` is a registry reference only: neither call path invokes Chat Completions. See the [API reference](OPENAI_CLIENT_DOC.md#model-registry) for details.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            159,
+            159
+          ],
+          "claim": "## Upgrading from 1.0",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            161,
+            161
+          ],
+          "claim": "Version 2 uses Responses for text, JSON, and search. Review parameter compatibility, changed defaults, streaming behavior, and instruction persistence before upgrading. See [migration notes](CHANGELOG.md#migrating-from-10).",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            163,
+            163
+          ],
+          "claim": "## Tests",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            165,
+            165
+          ],
+          "claim": "From the cloned module directory, after installing the requirements:",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            167,
+            169
+          ],
+          "claim": "```bash\npython -B -m unittest discover -s tests -v\n```",
+          "category": "restates_code",
+          "enforcement_or_basis": "public signatures, dataclasses, registry, and executable examples"
+        },
+        {
+          "lines": [
+            171,
+            171
+          ],
+          "claim": "The 25 regression tests use the real SDK with an in-memory HTTP transport. They require no API key or network access. The suite passed on Python 3.12.3 with `openai==3.66.0` and `PyYAML==6.0.4`. Python 3.10 enum compatibility is checked by emulating the absence of `enum.StrEnum`; a native Python 3.10 run and live API tests were not performed.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            173,
+            173
+          ],
+          "claim": "## Files",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            175,
+            175
+          ],
+          "claim": "| File | Purpose |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            176,
+            176
+          ],
+          "claim": "| --- | --- |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            177,
+            177
+          ],
+          "claim": "| `openai_api.py` | Functional helpers and CLI |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            178,
+            178
+          ],
+          "claim": "| `openai_client.py` | Reusable client, request shaping, streaming |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            179,
+            179
+          ],
+          "claim": "| `openai_config.py` / `openai_config.yaml` | Configuration and JSON parsing |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            180,
+            180
+          ],
+          "claim": "| `openai_types.py` | Types, model registry, routing, source extraction |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            181,
+            181
+          ],
+          "claim": "| `__init__.py` | Public exports and version |",
+          "category": "restates_code",
+          "enforcement_or_basis": "code, dependency manifest, or navigation metadata"
+        },
+        {
+          "lines": [
+            182,
+            182
+          ],
+          "claim": "| `tests/test_client.py` | Offline regression tests |",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        },
+        {
+          "lines": [
+            184,
+            184
+          ],
+          "claim": "Requirements: `openai>=3.65.0`, `PyYAML>=6.0.4`. Model availability and prices are account- and date-dependent; the registry is a December 2026 reference, not a live catalog.",
+          "category": "mechanically_enforceable",
+          "enforcement_or_basis": "tests/test_client.py; tests/test_contracts.py; CI"
+        }
+      ]
+    },
+    {
+      "path": "TEMP_DOC_ALIGNMENT_LOG.md",
+      "bytes": 12795,
+      "sha256": "0eb64326805533543a44c88dadb3732421fc9a93653b2cae7ae664d53223666e",
+      "tracked": false,
+      "encoding": "utf-8",
+      "bom": false,
+      "crlf": 73,
+      "lf": 73,
+      "claims": [
+        {
+          "lines": [
+            1,
+            1
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "f6f2663bbd73d7d9803d1b403c4b682a293f8f0988c8bc3c478d9251f07b13bf"
+        },
+        {
+          "lines": [
+            3,
+            3
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "2036314c9e17e98d2c746639af6d721865cba32531bcd16da03998d449c9ba6f"
+        },
+        {
+          "lines": [
+            5,
+            5
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "a109fe97f36ebd64897f503fbfd89a84af2223948cb33c8cc80c3fd44b02779b"
+        },
+        {
+          "lines": [
+            7,
+            7
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "0254c8edd914f16af5e48fb89fe2b12e82fd825a011d0e5146f3ddcd89d36b26"
+        },
+        {
+          "lines": [
+            9,
+            9
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "79ed466ea9993248ab8bfd2f8084ab7b9325d8b765547bf61c2fc8fb05ce44a5"
+        },
+        {
+          "lines": [
+            11,
+            11
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "b2c116cadeb2ef1b0f8628d1f47c14d9e7b557f9be578d43f233a35254b9b43d"
+        },
+        {
+          "lines": [
+            12,
+            12
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "710689dd9015a67ca68ff7d8dba8ef4ba97c39b82eb168be62445711f44b526c"
+        },
+        {
+          "lines": [
+            13,
+            13
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "c68d02c66064b4b6b9e153ecc92f67218414c06c2ff5bf34b73ea3e0f8b98f7a"
+        },
+        {
+          "lines": [
+            14,
+            14
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "3ce51bbbbdd2ef4c1ed53df05bff387d6def17ebe7d254696167a093fd341544"
+        },
+        {
+          "lines": [
+            15,
+            15
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "432a5d9c91fd8865ed189eb58fb9cb1076acd08f07ba8751241be0a99c052323"
+        },
+        {
+          "lines": [
+            16,
+            16
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "17b16403ff79b24029422d4081dcf7578600b4ead8662a494d58539080df8f5f"
+        },
+        {
+          "lines": [
+            17,
+            17
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "d0c59f53a1af4a35b670b818faabefa874c766976656d9d307669eb7b2298e65"
+        },
+        {
+          "lines": [
+            18,
+            18
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "1bfd72e747dd82d441d7a77338236ddda8af85485cd9b1841a970bf4463998ac"
+        },
+        {
+          "lines": [
+            19,
+            19
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "0b8446fb651c4c7f80fa1c499960e4430554f0b35a74762236a39d2444d0f3a6"
+        },
+        {
+          "lines": [
+            20,
+            20
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "04b04cc1312a6f78009e318e443808e4e3f1b6860d6689a95b3a8d070b88ce9f"
+        },
+        {
+          "lines": [
+            21,
+            21
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "086791e4cc07d07d7b5662279d8e1c0ad71472765ea61393eec52fe6b971a52b"
+        },
+        {
+          "lines": [
+            23,
+            23
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "05670d49b89b4edd9bdb2ae2745d77cf4d28ef9db2003a987c402546da436183"
+        },
+        {
+          "lines": [
+            25,
+            25
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "be295cbb3844bc6784872adaa7a45940d08dab4f8dd4baf288a455abe575cd9c"
+        },
+        {
+          "lines": [
+            27,
+            27
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "399cb4950c104e866c1e60f46ceed9814bc02c786624e7a752508fe9fef48df0"
+        },
+        {
+          "lines": [
+            29,
+            29
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "d5ae2b5f53b5a09830d73d3319f2c309b7db81d12375fa0b46cc7c90b5f8c4b3"
+        },
+        {
+          "lines": [
+            31,
+            31
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "ff1d8f9f5b339917da6fcb2b74fe00c1378d1a047406c78898e7f9c9f96b254b"
+        },
+        {
+          "lines": [
+            33,
+            33
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "e411c9e5720241bd17563d5ca49c6c1670b204becde806e2ee9472b63dbe7616"
+        },
+        {
+          "lines": [
+            35,
+            35
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "f774f35eb3dbe467036be11f3b67229b22b45edff87493cab7e0803fdda98447"
+        },
+        {
+          "lines": [
+            37,
+            37
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "e06f535dcfdaff5f23291e4a8f1184792a0d1e22ad5d0646108429b322c4b7cc"
+        },
+        {
+          "lines": [
+            39,
+            39
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "cc72a96ccfddecb573a938c582a3e109326486a188d2cb1610f49fa1a2b17cdc"
+        },
+        {
+          "lines": [
+            41,
+            41
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "b1769aa0c8b11e3af9805ede3eab797bf613d671e7e96e0da06fd5265ba9d4b5"
+        },
+        {
+          "lines": [
+            43,
+            43
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "4db2a10886ccc0df0c7c9d9bce575c8225a40fc51c52ebc23059a99a1c898c0d"
+        },
+        {
+          "lines": [
+            45,
+            45
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "f5bc8afb31c96b5427aaa08f88d4d0188eba3f399ef41a7d6444ab1d91422e38"
+        },
+        {
+          "lines": [
+            47,
+            47
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "a804996fa56c7aed8b0992d2c4ddb2a36cb45f2145a492580388be8835200b40"
+        },
+        {
+          "lines": [
+            49,
+            49
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "0ab9a70965c83c98b6e2435cd6ded9c99d8aeaca62cdc3441ca8a377976cb837"
+        },
+        {
+          "lines": [
+            51,
+            51
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "33141ef572bcb573def87564690218af9c2433260cee1954cdafc2c3c5340f10"
+        },
+        {
+          "lines": [
+            53,
+            53
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "ec0f5893deda4f685525364aeb61d56969b8ef2b015ed31ad12e654dc7c68ebd"
+        },
+        {
+          "lines": [
+            55,
+            55
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "e4ed50d689ba5e7c4d7808eb448632c295bd541209f2e5a9c92a54657c391bf0"
+        },
+        {
+          "lines": [
+            57,
+            57
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "1001fc5b251e045d4301b89349cf5e35e26ed72881a533edf3f17f19b6dadef7"
+        },
+        {
+          "lines": [
+            59,
+            59
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "e427fc7942ed47d3a97f91236dc9d6f490d6e65a2a7c459fa93fd4c64e5a54aa"
+        },
+        {
+          "lines": [
+            61,
+            61
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "2ec481facec1f6b25b7d006e9846e0eabb20cbc4b3bf0da4aa0be676530a1316"
+        },
+        {
+          "lines": [
+            63,
+            63
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "2207fe8543de29a2793ac222ebc9cfa7dc76acd05f17b4f1bca179e2ea582ba4"
+        },
+        {
+          "lines": [
+            65,
+            65
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "a7e41df434f6473cb636e54e39d4379985fb9d37a9ff07971fcbdf55bdc80477"
+        },
+        {
+          "lines": [
+            67,
+            67
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "0bff75a67cb285aa4ab2603feee06280365efe2a38e4b96bc6e2da2bc7d73986"
+        },
+        {
+          "lines": [
+            69,
+            69
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "44281d4a11ad2ad22cb82927115bbda185ce8cf92d6acb0dc02e4d2ec529a605"
+        },
+        {
+          "lines": [
+            71,
+            71
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "0c758227b23522b9cfa61cde06ebfca6c4159728d8e9e1875f6fa57c97d769d6"
+        },
+        {
+          "lines": [
+            73,
+            73
+          ],
+          "category": "restates_code",
+          "enforcement_or_basis": "git history; historical assertions are not live instructions",
+          "claim_sha256": "6a01abb601e7bfb344794a3b8f00974cc418659c4594000d02566b36c5c610a3"
+        }
+      ],
+      "scope": "Ignored local historical archive; content excluded from publication and ablation."
+    }
+  ]
+}

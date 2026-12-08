@@ -1,0 +1,107 @@
+"""Executable integration contracts formerly repeated in agent instructions."""
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+from datetime import date, timedelta
+from pathlib import Path
+from unittest.mock import patch
+
+import test_client as base
+
+sys.path.insert(0, str(base.ROOT / "scripts"))
+import model_data
+
+
+class ContractTests(unittest.TestCase):
+    setUp = base.ClientTests.setUp
+    client = base.ClientTests.client
+
+    def test_messages_override_prompt_arguments(self):
+        messages = [{"role": "user", "content": "selected"}]
+        self.client().call("ignored", system_prompt="ignored", messages=messages)
+        self.assertEqual(self.requests[0]["input"], messages)
+
+    def test_explicit_model_wins_over_auto_routing(self):
+        self.client().call("simple", model="gpt-6.1-terra", auto_model=True)
+        self.assertEqual(self.requests[0]["model"], "gpt-6.1-terra")
+
+    def test_chat_parameters_and_background_fail_before_transport(self):
+        client = self.client()
+        for kwargs in ({"n": 2}, {"seed": 1}, {"stop": "END"}, {"background": True}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                client.call("test", **kwargs)
+        self.assertEqual(self.requests, [])
+
+    def test_search_model_and_stream_are_rejected(self):
+        client = self.client()
+        for call in (client.call, client.call_web_search):
+            with self.assertRaises(ValueError):
+                call("test", model="gpt-5-search-api")
+        with self.assertRaises(ValueError):
+            client.call_web_search("test", stream=True)
+        self.assertEqual(self.requests, [])
+
+    def test_raw_background_keeps_response_metadata(self):
+        self.results = [base.response(status="queued")]
+        result = self.client().call("test", background=True, return_raw=True)
+        self.assertEqual(result.status, "queued")
+        self.assertTrue(self.requests[0]["background"])
+
+    def test_plain_text_rejects_tools_but_raw_passes_them(self):
+        client = self.client()
+        tools = [{"type": "web_search"}]
+        with self.assertRaises(ValueError):
+            client.call("test", tools=tools)
+        client.call("test", tools=tools, return_raw=True)
+        self.assertEqual(self.requests[0]["tools"], tools)
+
+    def test_function_preserves_supplied_client_configuration_and_ownership(self):
+        client = self.client(model="gpt-6.1-terra")
+        base.package.call_openai("test", client=client,
+                                 config=base.package.OpenAIConfig(model="gpt-6-luna"))
+        self.assertEqual(self.requests[0]["model"], "gpt-6.1-terra")
+        self.assertFalse(self.sdk.is_closed())
+
+    def test_yaml_uses_environment_key_and_ignores_file_key(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.yaml"
+            path.write_text('api_key: file-placeholder\nmodel: gpt-6-luna\n', encoding="utf-8")
+            with patch.dict(os.environ, {"OPENAI_API_KEY": "environment-placeholder"}):
+                config = base.package.OpenAIConfig.from_yaml(path)
+            self.assertEqual(config.api_key, "environment-placeholder")
+            self.assertEqual(config.model, "gpt-6-luna")
+
+
+class ModelDataTests(unittest.TestCase):
+    def test_runtime_registry_matches_reviewed_lifecycle_data(self):
+        data = json.loads(model_data.DATA.read_text(encoding="utf-8"))
+        catalog = {item["id"]: item for item in data["models"]}
+        for name, info in base.package.MODELS_REGISTRY.items():
+            with self.subTest(model=name):
+                self.assertEqual(info.lifecycle.value, catalog[name]["status"])
+                deadline = data["shutdown_dates"].get(name) or data["shutdown_dates"].get(info.snapshot)
+                if deadline:
+                    self.assertEqual(info.shutdown_date, deadline)
+
+    def test_catalog_parser_rejects_unrecognized_retirement_labels(self):
+        text = ('## Flagship models\n- [Sol](/api/docs/models/gpt-6.2-sol.md): Work\n'
+                '## Deprecated models\n- [Old](/api/docs/models/old.md): Unrecognized state\n')
+        with self.assertRaises(ValueError):
+            model_data.parse_catalog(text)
+
+    def test_stale_data_and_crossed_retirement_fail(self):
+        data = json.loads(model_data.DATA.read_text(encoding="utf-8"))
+        retrieved = date.fromisoformat(data["retrieved_on"])
+        model_data.validate(data, retrieved)
+        with self.assertRaisesRegex(ValueError, "days old"):
+            model_data.validate(data, retrieved + timedelta(days=31))
+        data["shutdown_dates"]["gpt-6.2-sol"] = retrieved.isoformat()
+        with self.assertRaisesRegex(ValueError, "Retirement date reached"):
+            model_data.validate(data, retrieved)
+
+
+if __name__ == "__main__":
+    unittest.main()
