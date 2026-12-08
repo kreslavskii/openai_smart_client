@@ -50,6 +50,7 @@ class ContractTests(unittest.TestCase):
                 self.assertEqual(self.requests[-1]["model"], "gpt-6-luna")
                 self.assertEqual(self.requests[-1]["text"]["format"], fmt)
 
+    @patch.dict(os.environ, {"OPENAI_API_KEY": ""})
     def test_default_models_across_configuration_sources_and_call_paths(self):
         self.results = [base.response("{}")]
         schema = {"type": "json_schema", "json_schema": {
@@ -70,6 +71,7 @@ class ContractTests(unittest.TestCase):
             with self.subTest(config=index), patch.object(
                 base.client_module, "OpenAI", return_value=self.sdk
             ):
+                config.api_key = "test-placeholder"
                 client = base.package.OpenAIClient(config)
                 calls = [(client.call, {}),
                          (client.call_structured, {"response_format": schema}),
