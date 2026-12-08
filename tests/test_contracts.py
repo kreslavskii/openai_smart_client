@@ -1,6 +1,7 @@
 """Executable integration contracts formerly repeated in agent instructions."""
 
 import json
+import io
 import os
 import sys
 import tempfile
@@ -76,6 +77,24 @@ class ContractTests(unittest.TestCase):
 
 
 class ModelDataTests(unittest.TestCase):
+    def test_candidate_cannot_overwrite_accepted_data(self):
+        with patch.object(sys, "argv", ["model_data.py", "--candidate", str(model_data.DATA)]), \
+             patch.object(sys, "stderr", io.StringIO()), patch.object(model_data, "retrieve") as retrieve:
+            with self.assertRaises(SystemExit) as error:
+                model_data.main()
+            self.assertEqual(error.exception.code, 2)
+            retrieve.assert_not_called()
+
+    def test_remote_drift_does_not_accept_new_snapshot(self):
+        before = model_data.DATA.read_bytes()
+        observed = json.loads(before)
+        observed["sources"]["catalog"]["sha256"] = "0" * 64
+        with patch.object(sys, "argv", ["model_data.py", "--check-remote"]), \
+             patch.object(sys, "stderr", io.StringIO()), \
+             patch.object(model_data, "retrieve", return_value=observed):
+            self.assertEqual(model_data.main(), 1)
+        self.assertEqual(model_data.DATA.read_bytes(), before)
+
     def test_runtime_registry_matches_reviewed_lifecycle_data(self):
         data = json.loads(model_data.DATA.read_text(encoding="utf-8"))
         catalog = {item["id"]: item for item in data["models"]}

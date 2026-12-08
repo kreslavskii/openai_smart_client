@@ -1,81 +1,14 @@
-# OpenAI Smart Client 2.0.1 configuration
-# Model reference checked December 8, 2026 (GPT-6 family)
-# Path to file can be specified via OPENAI_CONFIG_PATH environment variable
-# or passed directly when initializing the client
-
-# API key is taken ONLY from OPENAI_API_KEY environment variable
-# NEVER store API keys in configuration files!
-
-# =============================================================================
-# Main Model Parameters
-# =============================================================================
-
-model: "gpt-6.2-sol"  # Everyday capable default
-# temperature: null  # Omit for GPT-6 (do not set unless you need it)
+model: "gpt-6.2-sol"
 temperature: null
-
-# Token parameters
-max_completion_tokens: null  # Output limit, including reasoning tokens
-max_tokens: null  # Deprecated parameter, kept for backward compatibility
-
-# Connection parameters
-timeout: 600.0  # Request timeout in seconds (matches OpenAI SDK default)
-base_url: null  # Custom base URL (for compatible APIs)
-organization: null  # OpenAI organization ID
-
-# Additional SDK retries. Total attempts are 1 + max_retries.
-# Timing follows the SDK (connection errors, 408, 409, 429, 5xx).
+max_completion_tokens: null
+max_tokens: null
+timeout: 600.0
+base_url: null
+organization: null
 max_retries: 2
-
-# Active GPT-6 models start at medium. gpt-6.2-sol and gpt-6.2-astra reject none.
 reasoning_effort: medium
-
-# =============================================================================
-# Web Search Configuration (Responses API + web_search tool)
-# =============================================================================
-
 web_search:
-  model: "gpt-6.2-astra"  # Preferred for new search / research workloads
-  tool_choice: "auto"  # "auto" | "required" | "none"
-  search_context_size: "medium"  # "low" | "medium" | "high"
-  # user_location:  # Location for result personalization
-  #   type: "approximate"
-  #   country: "US"
-  #   city: "New York"
-  #   region: "New York"
-
-# =============================================================================
-# OpenAI Model Reference (December 2026)
-# =============================================================================
-#
-# ACTIVE (Standard tier, short context):
-# ─────────────────────────────────────────────────────────────────────────────
-# Alias              │ Input $/1M │ Output $/1M │ Cached $/1M │ Notes
-# ─────────────────────────────────────────────────────────────────────────────
-# gpt-6-luna         │ 0.10       │ 0.50        │ 0.01        │ Cheap / high volume
-# gpt-6.1-terra      │ 1.00       │ 5.00        │ 0.05        │ Visual tasks; effort none allowed
-# gpt-6.2-sol        │ 2.00       │ 10.00       │ 0.10        │ Everyday capable
-# gpt-6.2-astra      │ 8.00       │ 40.00       │ 0.40        │ Highest quality
-# gpt-5-search-api   │ 1.25       │ 10.00       │ 0.125       │ Chat Completions only
-# ─────────────────────────────────────────────────────────────────────────────
-#
-# DEPRECATED (still callable until 2027-01-14 → replace with gpt-6-luna):
-# gpt-4o, gpt-4o-mini, gpt-4.1, gpt-4.1-mini
-#
-# SHUTDOWN (the client raises before the request):
-# gpt-4o-search-preview, gpt-4o-mini-search-preview (2026-07-23)
-# o3-deep-research, o4-mini-deep-research (2026-07-23)
-# o3-mini, o4-mini (2026-10-23)
-#
-# Text and web search both use the Responses API.
-# gpt-5-search-api is not called; use call_openai_web_search().
-#
-# Routing defaults: cheap=gpt-6-luna, capable=gpt-6.2-sol, token_threshold=922001
-# =============================================================================
-
-# Extra Responses API fields. Chat Completions leftovers
-# (n, seed, stop, penalties, logit_bias, logprobs) are rejected.
-# temperature, top_p, and top_logprobs are rejected unless reasoning effort is none.
+  model: "gpt-6.2-astra"
+  tool_choice: "auto"
+  search_context_size: "medium"
 defaults:
-  # service_tier: "auto"
-  # store: false

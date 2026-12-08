@@ -109,11 +109,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check-remote", action="store_true", help="Fail on any upstream source change")
     parser.add_argument("--candidate", type=Path, help="Write observations for review; does not accept or replace data")
+    parser.add_argument("--list", action="store_true", help="Print model IDs, catalog groups, and lifecycle states")
     args = parser.parse_args()
+    if args.candidate and args.candidate.resolve() == DATA.resolve():
+        parser.error("Write a separate candidate, review its diff, then explicitly replace data/models.json")
     current = json.loads(DATA.read_text(encoding="utf-8"))
     if args.candidate or args.check_remote:
         observed = retrieve()
         if args.candidate:
+            args.candidate.parent.mkdir(parents=True, exist_ok=True)
             args.candidate.write_text(json.dumps(observed, indent=2) + "\n", encoding="utf-8")
             return 0
         changed = [key for key in SOURCES if current["sources"][key] != observed["sources"][key]]
@@ -121,6 +125,10 @@ def main() -> int:
             print("Source drift requires review: " + ", ".join(changed), file=sys.stderr)
             return 1
     validate(current, date.today())
+    if args.list:
+        for model in current["models"]:
+            print(f"{model['id']}\t{model['category']}\t{model['status']}")
+        return 0
     print("Model data: provenance, schema, freshness, and retirement dates passed")
     return 0
 

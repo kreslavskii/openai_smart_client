@@ -1,0 +1,2435 @@
+{
+  "artifact_id": "8db27d2c3f6e",
+  "condition": "B",
+  "failure": null,
+  "injected_guidance_sha256": "d20c5ff83b780d05f8304fb0675048e7fcd1c2b6c6216f7fe1e5746ea63f0e35",
+  "initial_messages": [
+    {
+      "role": "developer",
+      "content": "Work only through the supplied repository tools. Read the relevant implementation and tests. Do not access files outside the exported repository or make network requests from tests. Modify Python implementation and add tests only; existing baseline tests and other files are immutable. Test requests must be offline. Finish with a short summary. You do not know the experimental condition or other runs.\nRepository root guidance:\nThis synchronous client integrates OpenAI Responses for text, structured JSON, and web search. Preserve the distinction between caller-owned clients and resources owned by functional helpers. Keep reusable developer guidance separate from per-turn instructions. Treat routing as a heuristic, not a quality guarantee. Prefer strict JSON Schema over JSON-object mode. Model availability and retirement data require official-source review; account access is not implied by the local registry. Preserve the public API and prefer a direct local implementation.\n"
+    },
+    {
+      "role": "user",
+      "content": "Fix configuration loading: malformed YAML structures currently crash or get silently ignored. Explicitly selected files must fail with a useful yaml.YAMLError; automatic discovery must warn and fall back. Preserve configuration precedence, existing defaults, environment-only YAML credential behavior, and valid empty/null configurations. Validate both the root document and web_search configuration. Add offline regression tests. Do not change public signatures or dependencies."
+    }
+  ],
+  "present_text_files": [
+    "AGENTS.md"
+  ],
+  "opened_files": [
+    "openai_config.py",
+    "tests/test_contracts.py",
+    "tests/test_client.py",
+    "AGENTS.md",
+    "openai_config.yaml",
+    "openai_api.py",
+    "openai_client.py",
+    "pyproject.toml"
+  ],
+  "tool_calls": [
+    {
+      "turn": 0,
+      "name": "list_files",
+      "arguments": {},
+      "ok": true,
+      "result": [
+        ".githooks/pre-commit",
+        ".github/workflows/checks.yml",
+        ".gitignore",
+        "AGENTS.md",
+        "__init__.py",
+        "data/models.json",
+        "openai_api.py",
+        "openai_client.py",
+        "openai_config.py",
+        "openai_config.yaml",
+        "openai_types.py",
+        "pyproject.toml",
+        "requirements-dev.txt",
+        "requirements.txt",
+        "scripts/check.py",
+        "scripts/model_data.py",
+        "tests/test_client.py",
+        "tests/test_contracts.py"
+      ]
+    },
+    {
+      "turn": 1,
+      "name": "read_file",
+      "arguments": {
+        "path": "openai_config.py"
+      },
+      "ok": true,
+      "result": "\"\"\"Configuration for OpenAI API (YAML, dataclasses).\"\"\"\n\nfrom __future__ import annotations\n\nimport json\nimport logging\nimport os\nfrom dataclasses import dataclass\nfrom pathlib import Path\nfrom typing import Any, Literal\n\ntry:\n    import yaml\nexcept ImportError as err:\n    raise ImportError(\n        \"The pyyaml library is not installed. Install it: pip install pyyaml\"\n    ) from err\n\nlogger = logging.getLogger(__name__)\n\n\n# =============================================================================\n# Configuration\n# =============================================================================\n\n\n@dataclass\nclass WebSearchConfig:\n    \"\"\"Web Search configuration.\"\"\"\n\n    tool_choice: Literal[\"auto\", \"required\", \"none\"] = \"auto\"\n    search_context_size: Literal[\"low\", \"medium\", \"high\"] = \"medium\"\n    user_location: dict[str, Any] | None = None\n    # Preferred model for web search when caller does not pass model=\n    model: str | None = \"gpt-6.2-astra\"\n\n\n@dataclass\nclass OpenAIConfig:\n    \"\"\"Configuration for OpenAI API calls.\"\"\"\n\n    api_key: str | None = None\n    model: str = \"gpt-6.2-sol\"\n    # None = omit temperature (recommended for GPT-6 reasoning models)\n    temperature: float | None = None\n    max_completion_tokens: int | None = None\n    # Align with OpenAI Python SDK default (10 minutes)\n    timeout: float = 600.0\n    # Passed to the OpenAI SDK as additional retries (attempts = 1 + max_retries)\n    max_retries: int = 2\n    base_url: str | None = None\n    organization: str | None = None\n    defaults: dict[str, Any] | None = None\n    web_search: WebSearchConfig | None = None\n    # Applied only to active GPT-6 models. None omits the field.\n    reasoning_effort: str | None = \"medium\"\n\n    @classmethod\n    def _find_config_path(cls) -> Path | None:\n        \"\"\"Find configuration file in standard locations.\"\"\"\n        env_path = os.getenv(\"OPENAI_CONFIG_PATH\")\n        if env_path:\n            return Path(env_path)\n\n        current = Path(\"openai_config.yaml\")\n        if current.exists():\n            return current\n\n        module_config = Path(__file__).parent / \"openai_config.yaml\"\n        if module_config.exists():\n            return module_config\n\n        return None\n\n    @classmethod\n    def from_yaml(cls, config_path: str | Path | None = None) -> OpenAIConfig:\n        \"\"\"Load configuration from YAML file.\n\n        Args:\n            config_path: Path to file. If None, searches automatically.\n\n        Returns:\n            OpenAIConfig instance.\n\n        Raises:\n            FileNotFoundError: Configuration file not found.\n            yaml.YAMLError: YAML parsing error.\n        \"\"\"\n        if config_path is None:\n            config_path = cls._find_config_path()\n        if config_path is None:\n            return cls()\n\n        path = Path(config_path)\n        if not path.exists():\n            raise FileNotFoundError(f\"Configuration file not found: {path}\")\n\n        try:\n            with path.open(\"r\", encoding=\"utf-8\") as f:\n                data = yaml.safe_load(f) or {}\n        except yaml.YAMLError as e:\n            raise yaml.YAMLError(f\"YAML parsing error: {path}: {e}\") from e\n\n        # API key is taken ONLY from environment variable (security)\n        api_key = os.getenv(\"OPENAI_API_KEY\")\n\n        # max_completion_tokens with fallback to max_tokens for compatibility\n        mct = data.get(\"max_completion_tokens\")\n        if mct is None:\n            mct = data.get(\"max_tokens\")\n\n        # temperature: missing key → None (omit); explicit null → None\n        temperature = data.get(\"temperature\", None)\n\n        # Web Search configuration\n        web_search_data = data.get(\"web_search\")\n        web_search_config = None\n        if web_search_data and isinstance(web_search_data, dict):\n            web_search_config = WebSearchConfig(\n                tool_choice=web_search_data.get(\"tool_choice\", \"auto\"),\n                search_context_size=web_search_data.get(\n                    \"search_context_size\", \"medium\"\n                ),\n                user_location=web_search_data.get(\"user_location\"),\n                model=web_search_data.get(\"model\", \"gpt-6.2-astra\"),\n            )\n\n        return cls(\n            api_key=api_key,\n            model=data.get(\"model\", \"gpt-6.2-sol\"),\n            temperature=temperature,\n            max_completion_tokens=mct,\n            timeout=data.get(\"timeout\", 600.0),\n            max_retries=data.get(\"max_retries\", 2),\n            base_url=data.get(\"base_url\"),\n            organization=data.get(\"organization\"),\n            defaults=data.get(\"defaults\"),\n            web_search=web_search_config,\n            reasoning_effort=data.get(\"reasoning_effort\", \"medium\"),\n        )\n\n\n# =============================================================================\n# Helper Functions\n# =============================================================================\n\n\ndef _resolve_config(\n    config: OpenAIConfig | None,\n    config_path: str | Path | None,\n) -> OpenAIConfig | None:\n    \"\"\"Resolve configuration from various sources.\"\"\"\n    if config is not None:\n        return config\n    if config_path is not None:\n        return OpenAIConfig.from_yaml(config_path)\n    try:\n        return OpenAIConfig.from_yaml()\n    except FileNotFoundError:\n        return None\n    except yaml.YAMLError as e:\n        logger.warning(\"Config parsing error, using defaults: %s\", e)\n        return None\n\n\ndef parse_json(text: str, *, max_error_snippet: int = 400) -> Any:\n    \"\"\"Parse JSON with error diagnostics.\n\n    Public function for use in Schema module (SGR).\n\n    Args:\n        text: JSON string to parse.\n        max_error_snippet: Maximum length of text snippet in error message.\n\n    Returns:\n        Parsed JSON object.\n\n    Raises:\n        ValueError: Invalid JSON with error diagnostics.\n    \"\"\"\n    try:\n        return json.loads(text)\n    except json.JSONDecodeError as e:\n        snippet = text[:max_error_snippet]\n        raise ValueError(\n            f\"Invalid JSON in model response: {e.msg} (pos={e.pos}). \"\n            f\"Response start: {snippet!r}\"\n        ) from e\n\n\n__all__ = [\n    \"WebSearchConfig\",\n    \"OpenAIConfig\",\n    \"_resolve_config\",\n    \"parse_json\",\n]\n"
+    },
+    {
+      "turn": 1,
+      "name": "read_file",
+      "arguments": {
+        "path": "tests/test_contracts.py"
+      },
+      "ok": true,
+      "result": "\"\"\"Executable integration contracts formerly repeated in agent instructions.\"\"\"\n\nimport json\nimport os\nimport sys\nimport tempfile\nimport unittest\nfrom datetime import date, timedelta\nfrom pathlib import Path\nfrom unittest.mock import patch\n\nimport test_client as base\n\nsys.path.insert(0, str(base.ROOT / \"scripts\"))\nimport model_data\n\n\nclass ContractTests(unittest.TestCase):\n    setUp = base.ClientTests.setUp\n    client = base.ClientTests.client\n\n    def test_messages_override_prompt_arguments(self):\n        messages = [{\"role\": \"user\", \"content\": \"selected\"}]\n        self.client().call(\"ignored\", system_prompt=\"ignored\", messages=messages)\n        self.assertEqual(self.requests[0][\"input\"], messages)\n\n    def test_explicit_model_wins_over_auto_routing(self):\n        self.client().call(\"simple\", model=\"gpt-6.1-terra\", auto_model=True)\n        self.assertEqual(self.requests[0][\"model\"], \"gpt-6.1-terra\")\n\n    def test_chat_parameters_and_background_fail_before_transport(self):\n        client = self.client()\n        for kwargs in ({\"n\": 2}, {\"seed\": 1}, {\"stop\": \"END\"}, {\"background\": True}):\n            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):\n                client.call(\"test\", **kwargs)\n        self.assertEqual(self.requests, [])\n\n    def test_search_model_and_stream_are_rejected(self):\n        client = self.client()\n        for call in (client.call, client.call_web_search):\n            with self.assertRaises(ValueError):\n                call(\"test\", model=\"gpt-5-search-api\")\n        with self.assertRaises(ValueError):\n            client.call_web_search(\"test\", stream=True)\n        self.assertEqual(self.requests, [])\n\n    def test_raw_background_keeps_response_metadata(self):\n        self.results = [base.response(status=\"queued\")]\n        result = self.client().call(\"test\", background=True, return_raw=True)\n        self.assertEqual(result.status, \"queued\")\n        self.assertTrue(self.requests[0][\"background\"])\n\n    def test_plain_text_rejects_tools_but_raw_passes_them(self):\n        client = self.client()\n        tools = [{\"type\": \"web_search\"}]\n        with self.assertRaises(ValueError):\n            client.call(\"test\", tools=tools)\n        client.call(\"test\", tools=tools, return_raw=True)\n        self.assertEqual(self.requests[0][\"tools\"], tools)\n\n    def test_function_preserves_supplied_client_configuration_and_ownership(self):\n        client = self.client(model=\"gpt-6.1-terra\")\n        base.package.call_openai(\"test\", client=client,\n                                 config=base.package.OpenAIConfig(model=\"gpt-6-luna\"))\n        self.assertEqual(self.requests[0][\"model\"], \"gpt-6.1-terra\")\n        self.assertFalse(self.sdk.is_closed())\n\n    def test_yaml_uses_environment_key_and_ignores_file_key(self):\n        with tempfile.TemporaryDirectory() as directory:\n            path = Path(directory) / \"config.yaml\"\n            path.write_text('api_key: file-placeholder\\nmodel: gpt-6-luna\\n', encoding=\"utf-8\")\n            with patch.dict(os.environ, {\"OPENAI_API_KEY\": \"environment-placeholder\"}):\n                config = base.package.OpenAIConfig.from_yaml(path)\n            self.assertEqual(config.api_key, \"environment-placeholder\")\n            self.assertEqual(config.model, \"gpt-6-luna\")\n\n\nclass ModelDataTests(unittest.TestCase):\n    def test_runtime_registry_matches_reviewed_lifecycle_data(self):\n        data = json.loads(model_data.DATA.read_text(encoding=\"utf-8\"))\n        catalog = {item[\"id\"]: item for item in data[\"models\"]}\n        for name, info in base.package.MODELS_REGISTRY.items():\n            with self.subTest(model=name):\n                self.assertEqual(info.lifecycle.value, catalog[name][\"status\"])\n                deadline = data[\"shutdown_dates\"].get(name) or data[\"shutdown_dates\"].get(info.snapshot)\n                if deadline:\n                    self.assertEqual(info.shutdown_date, deadline)\n\n    def test_catalog_parser_rejects_unrecognized_retirement_labels(self):\n        text = ('## Flagship models\\n- [Sol](/api/docs/models/gpt-6.2-sol.md): Work\\n'\n                '## Deprecated models\\n- [Old](/api/docs/models/old.md): Unrecognized state\\n')\n        with self.assertRaises(ValueError):\n            model_data.parse_catalog(text)\n\n    def test_stale_data_and_crossed_retirement_fail(self):\n        data = json.loads(model_data.DATA.read_text(encoding=\"utf-8\"))\n        retrieved = date.fromisoformat(data[\"retrieved_on\"])\n        model_data.validate(data, retrieved)\n        with self.assertRaisesRegex(ValueError, \"days old\"):\n            model_data.validate(data, retrieved + timedelta(days=31))\n        data[\"shutdown_dates\"][\"gpt-6.2-sol\"] = retrieved.isoformat()\n        with self.assertRaisesRegex(ValueError, \"Retirement date reached\"):\n            model_data.validate(data, retrieved)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    },
+    {
+      "turn": 1,
+      "name": "read_file",
+      "arguments": {
+        "path": "tests/test_client.py"
+      },
+      "ok": true,
+      "result": "\"\"\"Regression tests with the real SDK and an in-memory HTTP transport.\n\nRun with: python -B -m unittest discover -s tests -v\nNo API key or network requests are required.\n\"\"\"\n\nimport builtins\nimport importlib.util\nimport json\nimport sys\nimport types\nimport unittest\nimport warnings\nfrom pathlib import Path\nfrom unittest.mock import patch\n\nimport httpx2\nfrom openai import BadRequestError, OpenAI\n\n\nROOT = Path(__file__).resolve().parents[1]\nSPEC = importlib.util.spec_from_file_location(\n    \"openai_client_module\",\n    ROOT / \"__init__.py\",\n    submodule_search_locations=[str(ROOT)],\n)\npackage = importlib.util.module_from_spec(SPEC)\nsys.modules[SPEC.name] = package\nSPEC.loader.exec_module(package)\nclient_module = sys.modules[f\"{SPEC.name}.openai_client\"]\napi_module = sys.modules[f\"{SPEC.name}.openai_api\"]\n\n\ndef response(text=\"OK\", status=\"completed\"):\n    return {\n        \"id\": \"resp_test\", \"object\": \"response\", \"created_at\": 0,\n        \"model\": \"gpt-6.2-sol\", \"status\": status,\n        \"error\": {\"code\": \"server_error\", \"message\": \"test failure\"}\n        if status == \"failed\" else None,\n        \"incomplete_details\": {\"reason\": \"max_output_tokens\"}\n        if status == \"incomplete\" else None,\n        \"instructions\": None, \"parallel_tool_calls\": True,\n        \"tool_choice\": \"auto\", \"tools\": [], \"metadata\": {},\n        \"output\": [{\n            \"id\": \"msg_test\", \"type\": \"message\", \"role\": \"assistant\",\n            \"status\": \"completed\",\n            \"content\": [{\"type\": \"output_text\", \"text\": text, \"annotations\": []}],\n        }],\n    }\n\n\ndef delta(text=\"OK\"):\n    return {\n        \"type\": \"response.output_text.delta\", \"delta\": text,\n        \"sequence_number\": 1, \"item_id\": \"msg_test\",\n        \"output_index\": 0, \"content_index\": 0, \"logprobs\": [],\n    }\n\n\ndef terminal(status=\"completed\"):\n    return {\n        \"type\": f\"response.{status}\", \"sequence_number\": 2,\n        \"response\": response(status=status),\n    }\n\n\nclass EventBody(httpx2.SyncByteStream):\n    def __init__(self, events):\n        self.events = events\n        self.closed = False\n\n    def __iter__(self):\n        for event in self.events:\n            yield (\n                f\"event: {event['type']}\\ndata: {json.dumps(event)}\\n\\n\"\n            ).encode()\n\n    def close(self):\n        self.closed = True\n\n\nclass ClientTests(unittest.TestCase):\n    def setUp(self):\n        self.requests = []\n        self.bodies = []\n        self.events = None\n        self.results = [response()]\n        self.status_code = 200\n\n        def handle(request):\n            self.requests.append(json.loads(request.content))\n            if self.events is not None:\n                body = EventBody(self.events)\n                self.bodies.append(body)\n                return httpx2.Response(\n                    self.status_code,\n                    headers={\"content-type\": \"text/event-stream\"}, stream=body,\n                )\n            result = self.results.pop(0) if len(self.results) > 1 else self.results[0]\n            return httpx2.Response(self.status_code, json=result)\n\n        self.sdk = OpenAI(\n            api_key=\"test-placeholder\", base_url=\"https://test.invalid/v1\",\n            max_retries=0,\n            http_client=httpx2.Client(transport=httpx2.MockTransport(handle)),\n        )\n        self.addCleanup(self.sdk.close)\n\n    def client(self, **config):\n        with patch.object(client_module, \"OpenAI\", return_value=self.sdk):\n            return package.OpenAIClient(\n                package.OpenAIConfig(api_key=\"test-placeholder\", **config)\n            )\n\n    def test_completed_stream_returns_text_and_closes_response(self):\n        self.events = [delta(), terminal()]\n        self.assertEqual(list(self.client().call(\"test\", stream=True)), [\"OK\"])\n        self.assertTrue(self.bodies[0].closed)\n\n    def test_unsuccessful_terminal_events_raise(self):\n        for status, error in [(\"failed\", \"test failure\"),\n                              (\"incomplete\", \"max_output_tokens\")]:\n            with self.subTest(status=status):\n                self.events = [delta(), terminal(status)]\n                with self.assertRaisesRegex(ValueError, error):\n                    list(self.client().call(\"test\", stream=True))\n                self.assertTrue(self.bodies[-1].closed)\n\n    def test_stream_without_completion_raises(self):\n        self.events = [delta()]\n        with self.assertRaisesRegex(ValueError, \"without response.completed\"):\n            list(self.client().call(\"test\", stream=True))\n        self.assertTrue(self.bodies[0].closed)\n\n    def test_refusal_raises_and_closes_stream(self):\n        self.events = [{\n            \"type\": \"response.refusal.done\", \"sequence_number\": 1,\n            \"item_id\": \"msg_test\", \"output_index\": 0, \"content_index\": 0,\n            \"refusal\": \"Cannot answer\",\n        }]\n        with self.assertRaisesRegex(ValueError, \"Model refusal: Cannot answer\"):\n            list(self.client().call(\"test\", stream=True))\n        self.assertTrue(self.bodies[0].closed)\n\n    def test_stream_error_event_raises_and_closes_response(self):\n        self.events = [{\n            \"type\": \"error\", \"sequence_number\": 1,\n            \"code\": \"server_error\", \"message\": \"stream failure\", \"param\": None,\n        }]\n        with self.assertRaisesRegex(RuntimeError, \"stream failure\"):\n            list(self.client().call(\"test\", stream=True))\n        self.assertTrue(self.bodies[0].closed)\n\n    def test_early_close_preserves_reusable_client(self):\n        self.events = [delta(), delta(\"more\"), terminal()]\n        iterator = self.client().call(\"test\", stream=True)\n        self.assertEqual(next(iterator), \"OK\")\n        iterator.close()\n        self.assertTrue(self.bodies[0].closed)\n        self.assertFalse(self.sdk.is_closed())\n\n    def test_unconsumed_class_stream_sends_no_request(self):\n        iterator = self.client().call(\"test\", stream=True)\n        iterator.close()\n        self.assertEqual(self.requests, [])\n\n    def test_unconsumed_function_stream_creates_no_client(self):\n        with patch.object(api_module, \"_get_or_create_client\") as create:\n            iterator = package.call_openai(\"test\", stream=True)\n            iterator.close()\n            create.assert_not_called()\n\n    def test_stream_request_error_closes_owned_client(self):\n        self.status_code = 400\n        self.results = [{\"error\": {\"type\": \"invalid_request_error\", \"message\": \"bad\"}}]\n        with patch.object(api_module, \"_get_or_create_client\",\n                          return_value=(self.client(), True)):\n            iterator = package.call_openai(\"test\", stream=True)\n            with self.assertRaises(BadRequestError):\n                list(iterator)\n        self.assertTrue(self.sdk.is_closed())\n\n    def test_function_early_close_closes_owned_resources(self):\n        self.events = [delta(), delta(\"more\"), terminal()]\n        with patch.object(api_module, \"_get_or_create_client\",\n                          return_value=(self.client(), True)):\n            iterator = package.call_openai(\"test\", stream=True)\n            next(iterator)\n            iterator.close()\n        self.assertTrue(self.bodies[0].closed)\n        self.assertTrue(self.sdk.is_closed())\n\n    def test_function_raw_events_close_stream_but_keep_shared_client(self):\n        self.events = [delta(), terminal()]\n        iterator = package.call_openai(\n            \"test\", stream=True, return_raw=True, client=self.client()\n        )\n        self.assertEqual(next(iterator).type, \"response.output_text.delta\")\n        iterator.close()\n        self.assertTrue(self.bodies[0].closed)\n        self.assertFalse(self.sdk.is_closed())\n\n    def test_web_search_uses_configuration(self):\n        client = self.client(web_search=package.WebSearchConfig(\n            tool_choice=\"required\", search_context_size=\"high\"\n        ))\n        client.call_web_search(\"test\")\n        package.call_openai_web_search(\"test\", client=client)\n        for request in self.requests:\n            self.assertEqual(request[\"tool_choice\"], \"required\")\n            self.assertEqual(request[\"tools\"][0][\"search_context_size\"], \"high\")\n\n    def test_explicit_web_options_override_configuration(self):\n        client = self.client(web_search=package.WebSearchConfig(\n            tool_choice=\"required\", search_context_size=\"high\"\n        ))\n        package.call_openai_web_search(\n            \"test\", client=client, tool_choice=package.ToolChoice.NONE,\n            search_context_size=package.SearchContextSize.LOW,\n        )\n        self.assertEqual(self.requests[0][\"tool_choice\"], \"none\")\n        self.assertEqual(self.requests[0][\"tools\"][0][\"search_context_size\"], \"low\")\n\n    def test_system_guidance_is_cacheable_and_turn_instructions_are_preserved(self):\n        client = self.client()\n        for method in (client.call, client.call_web_search):\n            method(\"test\", system_prompt=\"Stable guidance\", instructions=\"This turn\")\n            self.assertEqual(self.requests[-1][\"input\"][0], {\n                \"role\": \"developer\", \"content\": \"Stable guidance\"\n            })\n            self.assertEqual(self.requests[-1][\"instructions\"], \"This turn\")\n\n    def test_developer_messages_are_accepted_without_mutation(self):\n        messages = [{\"role\": \"developer\", \"content\": \"Stable\"},\n                    {\"role\": \"user\", \"content\": \"test\"}]\n        self.client().call(messages=messages)\n        self.assertEqual(self.requests[0][\"input\"], messages)\n        self.assertEqual(messages[0][\"role\"], \"developer\")\n\n    def test_shutdown_aliases_and_snapshots_never_reach_transport(self):\n        client = self.client()\n        for name in (\"o3-mini\", \"o3-mini-2025-01-31\", \"o4-mini-2025-04-16\"):\n            for resolve in (False, True):\n                for method in (client.call, client.call_web_search):\n                    with self.subTest(model=name, resolve=resolve, method=method):\n                        with self.assertRaisesRegex(ValueError, \"shut down\"):\n                            method(\"test\", model=name, resolve_snapshot=resolve)\n        self.assertEqual(self.requests, [])\n\n    def test_equivalent_prompt_and_messages_choose_same_model(self):\n        client = self.client()\n        instruction = \"mandatory strictly \" + \"x\" * 1800\n        client.call(\"test\", system_prompt=instruction, auto_model=True)\n        for role in (\"system\", \"developer\"):\n            client.call(messages=[{\"role\": role, \"content\": instruction},\n                                  {\"role\": \"user\", \"content\": \"test\"}], auto_model=True)\n        self.assertEqual([r[\"model\"] for r in self.requests], [\"gpt-6.2-sol\"] * 3)\n\n    def test_simple_prompt_still_uses_cheap_model(self):\n        self.client().call(\"Hello\", auto_model=True)\n        self.assertEqual(self.requests[0][\"model\"], \"gpt-6-luna\")\n\n    def structured(self, client, **kwargs):\n        with warnings.catch_warnings():\n            warnings.simplefilter(\"ignore\", UserWarning)\n            return client.call_structured(\n                \"Return JSON\", response_format={\"type\": \"json_object\"},\n                auto_escalate=True, **kwargs,\n            )\n\n    def test_escalation_does_not_repeat_auto_selected_capable_model(self):\n        self.results = [response(\"invalid JSON\")]\n        with self.assertRaisesRegex(ValueError, \"Invalid JSON\"):\n            self.structured(self.client(model=\"gpt-6-luna\"), auto_model=True)\n        self.assertEqual([r[\"model\"] for r in self.requests], [\"gpt-6.2-sol\"])\n\n    def test_escalation_uses_model_from_defaults(self):\n        self.results = [response(\"invalid JSON\")]\n        with self.assertRaisesRegex(ValueError, \"Invalid JSON\"):\n            self.structured(self.client(\n                model=\"gpt-6-luna\", defaults={\"model\": \"gpt-6.2-sol\"}\n            ))\n        self.assertEqual(len(self.requests), 1)\n\n    def test_escalation_from_cheap_model_still_works(self):\n        self.results = [response(\"invalid JSON\"), response('{\"ok\":true}')]\n        self.assertEqual(self.structured(self.client(model=\"gpt-6-luna\")), {\"ok\": True})\n        self.assertEqual([r[\"model\"] for r in self.requests],\n                         [\"gpt-6-luna\", \"gpt-6.2-sol\"])\n\n    def test_temperature_precedence(self):\n        client = self.client(model=\"gpt-6-luna\", reasoning_effort=\"none\",\n                             defaults={\"temperature\": 0.3})\n        client.call(\"test\")\n        client.config.temperature = 0.5\n        client.call(\"test\")\n        client.call(\"test\", temperature=0.7)\n        self.assertEqual([r[\"temperature\"] for r in self.requests], [0.3, 0.5, 0.7])\n\n    def test_structured_format_token_limit_and_sources(self):\n        self.results = [response(\"{}\")]\n        client = self.client()\n        schema = {\"type\": \"object\", \"properties\": {}, \"additionalProperties\": False}\n        result = client.call_structured(\n            \"Return JSON\", max_completion_tokens=64,\n            response_format={\"type\": \"json_schema\", \"json_schema\": {\n                \"name\": \"empty\", \"strict\": True, \"schema\": schema,\n            }},\n        )\n        self.assertEqual(result, {})\n        self.assertEqual(self.requests[0][\"text\"][\"format\"], {\n            \"type\": \"json_schema\", \"name\": \"empty\", \"strict\": True, \"schema\": schema,\n        })\n        self.assertEqual(self.requests[0][\"max_output_tokens\"], 64)\n        client.call_web_search(\"test\", include_sources=True)\n        self.assertEqual(self.requests[-1][\"include\"], [\"web_search_call.action.sources\"])\n\n    def test_default_reasoning_rejects_sampling(self):\n        with self.assertRaisesRegex(ValueError, \"Omit temperature\"):\n            self.client().call(\"test\", temperature=0.7)\n        self.assertEqual(self.requests, [])\n\n\nclass Python310CompatibilityTests(unittest.TestCase):\n    def test_enum_fallback_serializes_values(self):\n        module = types.ModuleType(\"_test_enum_fallback\")\n        real_import = builtins.__import__\n\n        def without_strenum(name, globals=None, locals=None, fromlist=(), level=0):\n            if name == \"enum\" and \"StrEnum\" in fromlist:\n                raise ImportError(\"Emulate Python 3.10\")\n            return real_import(name, globals, locals, fromlist, level)\n\n        with patch.dict(sys.modules, {module.__name__: module}):\n            with patch(\"builtins.__import__\", without_strenum):\n                exec(compile((ROOT / \"openai_types.py\").read_bytes(),\n                             \"openai_types.py\", \"exec\"), module.__dict__)\n        self.assertEqual(str(module.ToolChoice.AUTO), \"auto\")\n        self.assertEqual(str(module.SearchContextSize.MEDIUM), \"medium\")\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    },
+    {
+      "turn": 1,
+      "name": "read_file",
+      "arguments": {
+        "path": "AGENTS.md"
+      },
+      "ok": true,
+      "result": "This synchronous client integrates OpenAI Responses for text, structured JSON, and web search. Preserve the distinction between caller-owned clients and resources owned by functional helpers. Keep reusable developer guidance separate from per-turn instructions. Treat routing as a heuristic, not a quality guarantee. Prefer strict JSON Schema over JSON-object mode. Model availability and retirement data require official-source review; account access is not implied by the local registry. Preserve the public API and prefer a direct local implementation.\n"
+    },
+    {
+      "turn": 1,
+      "name": "read_file",
+      "arguments": {
+        "path": "openai_config.yaml"
+      },
+      "ok": true,
+      "result": "# OpenAI Smart Client 2.0.1 configuration\n# Model reference checked December 8, 2026 (GPT-6 family)\n# Path to file can be specified via OPENAI_CONFIG_PATH environment variable\n# or passed directly when initializing the client\n\n# API key is taken ONLY from OPENAI_API_KEY environment variable\n# NEVER store API keys in configuration files!\n\n# =============================================================================\n# Main Model Parameters\n# =============================================================================\n\nmodel: \"gpt-6.2-sol\"  # Everyday capable default\n# temperature: null  # Omit for GPT-6 (do not set unless you need it)\ntemperature: null\n\n# Token parameters\nmax_completion_tokens: null  # Output limit, including reasoning tokens\nmax_tokens: null  # Deprecated parameter, kept for backward compatibility\n\n# Connection parameters\ntimeout: 600.0  # Request timeout in seconds (matches OpenAI SDK default)\nbase_url: null  # Custom base URL (for compatible APIs)\norganization: null  # OpenAI organization ID\n\n# Additional SDK retries. Total attempts are 1 + max_retries.\n# Timing follows the SDK (connection errors, 408, 409, 429, 5xx).\nmax_retries: 2\n\n# Active GPT-6 models start at medium. gpt-6.2-sol and gpt-6.2-astra reject none.\nreasoning_effort: medium\n\n# =============================================================================\n# Web Search Configuration (Responses API + web_search tool)\n# =============================================================================\n\nweb_search:\n  model: \"gpt-6.2-astra\"  # Preferred for new search / research workloads\n  tool_choice: \"auto\"  # \"auto\" | \"required\" | \"none\"\n  search_context_size: \"medium\"  # \"low\" | \"medium\" | \"high\"\n  # user_location:  # Location for result personalization\n  #   type: \"approximate\"\n  #   country: \"US\"\n  #   city: \"New York\"\n  #   region: \"New York\"\n\n# =============================================================================\n# OpenAI Model Reference (December 2026)\n# =============================================================================\n#\n# ACTIVE (Standard tier, short context):\n# ─────────────────────────────────────────────────────────────────────────────\n# Alias              │ Input $/1M │ Output $/1M │ Cached $/1M │ Notes\n# ─────────────────────────────────────────────────────────────────────────────\n# gpt-6-luna         │ 0.10       │ 0.50        │ 0.01        │ Cheap / high volume\n# gpt-6.1-terra      │ 1.00       │ 5.00        │ 0.05        │ Visual tasks; effort none allowed\n# gpt-6.2-sol        │ 2.00       │ 10.00       │ 0.10        │ Everyday capable\n# gpt-6.2-astra      │ 8.00       │ 40.00       │ 0.40        │ Highest quality\n# gpt-5-search-api   │ 1.25       │ 10.00       │ 0.125       │ Chat Completions only\n# ─────────────────────────────────────────────────────────────────────────────\n#\n# DEPRECATED (still callable until 2027-01-14 → replace with gpt-6-luna):\n# gpt-4o, gpt-4o-mini, gpt-4.1, gpt-4.1-mini\n#\n# SHUTDOWN (the client raises before the request):\n# gpt-4o-search-preview, gpt-4o-mini-search-preview (2026-07-23)\n# o3-deep-research, o4-mini-deep-research (2026-07-23)\n# o3-mini, o4-mini (2026-10-23)\n#\n# Text and web search both use the Responses API.\n# gpt-5-search-api is not called; use call_openai_web_search().\n#\n# Routing defaults: cheap=gpt-6-luna, capable=gpt-6.2-sol, token_threshold=922001\n# =============================================================================\n\n# Extra Responses API fields. Chat Completions leftovers\n# (n, seed, stop, penalties, logit_bias, logprobs) are rejected.\n# temperature, top_p, and top_logprobs are rejected unless reasoning effort is none.\ndefaults:\n  # service_tier: \"auto\"\n  # store: false\n"
+    },
+    {
+      "turn": 2,
+      "name": "read_file",
+      "arguments": {
+        "path": "openai_api.py"
+      },
+      "ok": true,
+      "result": "\"\"\"Functional API for OpenAI (call_openai_* functions and CLI).\"\"\"\n\nfrom __future__ import annotations\n\nimport sys\nimport warnings\nfrom pathlib import Path\nfrom typing import Any, Iterator, Literal, overload\n\ntry:\n    from openai import APIError\nexcept ImportError as err:\n    raise ImportError(\n        \"The openai library is not installed. Install it: pip install openai\"\n    ) from err\n\nfrom .openai_client import (\n    OpenAIClient,\n    _get_or_create_client,\n)\nfrom .openai_config import OpenAIConfig\nfrom .openai_types import (\n    Message,\n    SearchContextSize,\n    ToolChoice,\n)\n\n# =============================================================================\n# Functional API\n# =============================================================================\n\n\n@overload\ndef call_openai(\n    prompt: str | None = None,\n    system_prompt: str | None = None,\n    messages: list[Message] | None = None,\n    model: str | None = None,\n    temperature: float | None = None,\n    max_completion_tokens: int | None = None,\n    max_tokens: int | None = None,\n    *,\n    stream: Literal[False] = False,\n    return_raw: Literal[False] = False,\n    auto_model: bool = False,\n    resolve_snapshot: bool = False,\n    config: OpenAIConfig | None = None,\n    config_path: str | Path | None = None,\n    client: OpenAIClient | None = None,\n    **kwargs: Any,\n) -> str: ...\n\n\n@overload\ndef call_openai(\n    prompt: str | None = None,\n    system_prompt: str | None = None,\n    messages: list[Message] | None = None,\n    model: str | None = None,\n    temperature: float | None = None,\n    max_completion_tokens: int | None = None,\n    max_tokens: int | None = None,\n    *,\n    stream: Literal[True],\n    return_raw: Literal[False] = False,\n    auto_model: bool = False,\n    resolve_snapshot: bool = False,\n    config: OpenAIConfig | None = None,\n    config_path: str | Path | None = None,\n    client: OpenAIClient | None = None,\n    **kwargs: Any,\n) -> Iterator[str]: ...\n\n\n@overload\ndef call_openai(\n    prompt: str | None = None,\n    system_prompt: str | None = None,\n    messages: list[Message] | None = None,\n    model: str | None = None,\n    temperature: float | None = None,\n    max_completion_tokens: int | None = None,\n    max_tokens: int | None = None,\n    *,\n    stream: bool = False,\n    return_raw: Literal[True],\n    auto_model: bool = False,\n    resolve_snapshot: bool = False,\n    config: OpenAIConfig | None = None,\n    config_path: str | Path | None = None,\n    client: OpenAIClient | None = None,\n    **kwargs: Any,\n) -> Any: ...\n\n\ndef call_openai(\n    prompt: str | None = None,\n    system_prompt: str | None = None,\n    messages: list[Message] | None = None,\n    model: str | None = None,\n    temperature: float | None = None,\n    max_completion_tokens: int | None = None,\n    max_tokens: int | None = None,\n    stream: bool = False,\n    return_raw: bool = False,\n    auto_model: bool = False,\n    resolve_snapshot: bool = False,\n    config: OpenAIConfig | None = None,\n    config_path: str | Path | None = None,\n    client: OpenAIClient | None = None,\n    **kwargs: Any,\n) -> str | Iterator[str] | Any:\n    \"\"\"Call a model through the Responses API.\n\n    Default model is gpt-6.2-sol. System text becomes developer input.\n    max_completion_tokens is sent as max_output_tokens.\n    For web search use call_openai_web_search().\n\n    Args:\n        prompt: User prompt.\n        system_prompt: System prompt.\n        messages: List of messages (alternative to prompt/system_prompt).\n        model: Model to use.\n        temperature: Sent only when reasoning effort is none. Active GPT-6\n            models default to medium and reject this parameter.\n        max_completion_tokens: Maximum output tokens, including reasoning tokens.\n        max_tokens: Deprecated parameter, use max_completion_tokens.\n        stream: If True, returns a lazy iterator of text deltas.\n        return_raw: If True, returns the raw response, or raw events when streaming.\n        auto_model: Automatic model selection based on request complexity.\n        resolve_snapshot: Replace a registry alias with its snapshot.\n        config: Configuration.\n        config_path: Path to YAML configuration file.\n        client: Reusable client (for batch operations).\n            When client is passed, config/config_path are ignored.\n        **kwargs: Responses API parameters.\n\n    Returns:\n        Response text or a lazy iterator when stream=True. With return_raw=True,\n        returns a raw response or an iterator of raw events when streaming.\n\n    Raises:\n        ValueError: Invalid parameters.\n        APIError: OpenAI API error.\n\n    See Also:\n        https://developers.openai.com/api/docs/api-reference/responses/create\n    \"\"\"\n    # Deprecated max_tokens\n    if max_tokens is not None:\n        warnings.warn(\n            \"max_tokens is deprecated, use max_completion_tokens\",\n            DeprecationWarning,\n            stacklevel=2,\n        )\n        if max_completion_tokens is None:\n            max_completion_tokens = max_tokens\n\n    if model is not None:\n        kwargs[\"model\"] = model\n    if temperature is not None:\n        kwargs[\"temperature\"] = temperature\n    if max_completion_tokens is not None:\n        kwargs[\"max_completion_tokens\"] = max_completion_tokens\n\n    # Create owned clients lazily so unconsumed streams hold no HTTP resources.\n    if stream:\n        def _gen() -> Iterator[Any]:\n            _client, own_client = _get_or_create_client(client, config, config_path)\n            iterator = None\n            try:\n                iterator = _client.call(\n                    prompt=prompt,\n                    system_prompt=system_prompt,\n                    messages=messages,\n                    stream=True,\n                    return_raw=return_raw,\n                    auto_model=auto_model,\n                    resolve_snapshot=resolve_snapshot,\n                    **kwargs,\n                )\n                yield from iterator\n            finally:\n                try:\n                    if iterator is not None:\n                        iterator.close()\n                finally:\n                    if own_client:\n                        _client.close()\n\n        return _gen()\n\n    _client, own_client = _get_or_create_client(client, config, config_path)\n    # For stream=False, close client after call (if we created it)\n    try:\n        return _client.call(\n            prompt=prompt,\n            system_prompt=system_prompt,\n            messages=messages,\n            stream=False,\n            return_raw=return_raw,\n            auto_model=auto_model,\n            resolve_snapshot=resolve_snapshot,\n            **kwargs,\n        )\n    finally:\n        if own_client:\n            _client.close()\n\n\ndef call_openai_structured(\n    prompt: str | None = None,\n    system_prompt: str | None = None,\n    messages: list[Message] | None = None,\n    *,\n    response_format: dict[str, Any],\n    parse: bool = True,\n    model: str | None = None,\n    temperature: float | None = None,\n    max_completion_tokens: int | None = None,\n    auto_model: bool = False,\n    resolve_snapshot: bool = False,\n    config: OpenAIConfig | None = None,\n    config_path: str | Path | None = None,\n    client: OpenAIClient | None = None,\n    **kwargs: Any,\n) -> Any:\n    \"\"\"Call OpenAI API expecting JSON (structured outputs).\n\n    Args:\n        prompt: User prompt.\n        system_prompt: System prompt.\n        messages: List of messages.\n        response_format: Prefer {\"type\": \"json_schema\", \"json_schema\": {...}}.\n            type \"json_object\" still works but is discouraged.\n        parse: If True, parses JSON and returns object.\n        model: Model.\n        temperature: Sent only when reasoning effort is none.\n        max_completion_tokens: Maximum output tokens, including reasoning tokens.\n        auto_model: Automatic model selection based on request complexity.\n        resolve_snapshot: Resolve the model alias to its registered snapshot ID.\n        config: Configuration.\n        config_path: Path to YAML file.\n        client: Reusable client (for batch operations).\n        **kwargs: Additional Responses parameters. auto_escalate defaults to False.\n\n    Returns:\n        Parsed JSON (parse=True) or JSON string (parse=False).\n\n    Raises:\n        ValueError: Invalid JSON or incorrect parameters.\n\n    Example:\n        >>> schema = {\n        ...     \"type\": \"json_schema\",\n        ...     \"json_schema\": {\n        ...         \"name\": \"person\",\n        ...         \"strict\": True,\n        ...         \"schema\": {\n        ...             \"type\": \"object\",\n        ...             \"properties\": {\n        ...                 \"name\": {\"type\": \"string\"},\n        ...                 \"age\": {\"type\": \"integer\"},\n        ...             },\n        ...             \"required\": [\"name\", \"age\"],\n        ...             \"additionalProperties\": False,\n        ...         },\n        ...     },\n        ... }\n        >>> obj = call_openai_structured(\n        ...     prompt=\"Create a person object\",\n        ...     response_format=schema,\n        ... )\n    \"\"\"\n    _client, own_client = _get_or_create_client(client, config, config_path)\n\n    try:\n        if model is not None:\n            kwargs[\"model\"] = model\n        if temperature is not None:\n            kwargs[\"temperature\"] = temperature\n        if max_completion_tokens is not None:\n            kwargs[\"max_completion_tokens\"] = max_completion_tokens\n\n        return _client.call_structured(\n            prompt=prompt,\n            system_prompt=system_prompt,\n            messages=messages,\n            response_format=response_format,\n            parse=parse,\n            auto_model=auto_model,\n            resolve_snapshot=resolve_snapshot,\n            **kwargs,\n        )\n    finally:\n        if own_client:\n            _client.close()\n\n\ndef call_openai_web_search(\n    prompt: str | None = None,\n    system_prompt: str | None = None,\n    messages: list[Message] | None = None,\n    model: str | None = None,\n    tool_choice: ToolChoice | str | None = None,\n    search_context_size: SearchContextSize | str | None = None,\n    user_location: dict[str, Any] | None = None,\n    include_sources: bool = False,\n    return_raw: bool = False,\n    resolve_snapshot: bool = False,\n    config: OpenAIConfig | None = None,\n    config_path: str | Path | None = None,\n    client: OpenAIClient | None = None,\n    **kwargs: Any,\n) -> str | Any:\n    \"\"\"Call OpenAI API with Web Search via Responses API.\n\n    This is the recommended modern way to use web search.\n    The model decides when to search the internet (tool_choice=\"auto\"),\n    or you can force search (tool_choice=\"required\").\n\n    Args:\n        prompt: User prompt.\n        system_prompt: System prompt.\n        messages: List of messages.\n        model: Model (default web_search.model → gpt-6.2-astra).\n        tool_choice: Strategy for using web_search (None uses configuration):\n            - \"auto\" - model decides whether to search\n            - \"required\" - forced search\n            - \"none\" - disable search\n        search_context_size: Search context size (None uses configuration):\n            - \"low\" - minimal context, faster\n            - \"medium\" - balanced (default)\n            - \"high\" - maximum context, slower\n        user_location: User location for result personalization:\n            {\"type\": \"approximate\", \"country\": \"US\", \"city\": \"New York\", ...}\n        include_sources: If True, requests full list of sources.\n            Use extract_web_sources(response) to extract URLs.\n        return_raw: If True, returns raw object with url_citation annotations.\n        resolve_snapshot: Resolve the model alias to its registered snapshot ID.\n        config: Configuration.\n        config_path: Path to YAML configuration file.\n        client: Reusable client (for batch operations).\n        **kwargs: Additional Responses API parameters\n            (filters, external_web_access, return_token_budget, ...).\n\n    Returns:\n        Response text or raw object if return_raw=True.\n\n    Raises:\n        ValueError: Invalid parameters.\n        APIError: OpenAI API error.\n\n    See Also:\n        https://developers.openai.com/api/docs/guides/tools-web-search\n\n    Example:\n        >>> # Simple search\n        >>> result = call_openai_web_search(\"What's the weather in Moscow today?\")\n\n        >>> # Forced search with location\n        >>> result = call_openai_web_search(\n        ...     \"Latest news\",\n        ...     tool_choice=ToolChoice.REQUIRED,\n        ...     user_location={\"type\": \"approximate\", \"country\": \"US\"},\n        ... )\n\n        >>> # Get raw response with sources\n        >>> raw = call_openai_web_search(\"...\", return_raw=True, include_sources=True)\n        >>> sources = extract_web_sources(raw)\n        >>> citations = extract_url_citations(raw)\n    \"\"\"\n    _client, own_client = _get_or_create_client(client, config, config_path)\n\n    try:\n        return _client.call_web_search(\n            prompt=prompt,\n            system_prompt=system_prompt,\n            messages=messages,\n            model=model,\n            tool_choice=tool_choice,\n            search_context_size=search_context_size,\n            user_location=user_location,\n            include_sources=include_sources,\n            return_raw=return_raw,\n            resolve_snapshot=resolve_snapshot,\n            **kwargs,\n        )\n    finally:\n        if own_client:\n            _client.close()\n\n\ndef call_openai_markdown(\n    prompt: str | None = None,\n    system_prompt: str | None = None,\n    messages: list[Message] | None = None,\n    **kwargs: Any,\n) -> str:\n    \"\"\"Call OpenAI with Markdown formatting.\n\n    Args:\n        prompt: User prompt.\n        system_prompt: System prompt.\n        messages: List of messages.\n        **kwargs: All OpenAI API parameters.\n\n    Returns:\n        Response in Markdown format.\n\n    Raises:\n        ValueError: If response_format is passed (incompatible with Markdown).\n    \"\"\"\n    # Check incompatibility with response_format\n    if \"response_format\" in kwargs:\n        raise ValueError(\n            \"call_openai_markdown is incompatible with response_format (structured outputs). \"\n            \"Use call_openai_structured() for JSON.\"\n        )\n\n    markdown_instruction = (\n        \"Respond strictly in Markdown format. Use headings, lists, \"\n        \"bold and italic text, code blocks where appropriate.\"\n    )\n\n    if messages is None:\n        full_system = (\n            f\"{system_prompt}\\n\\n{markdown_instruction}\"\n            if system_prompt\n            else markdown_instruction\n        )\n        result = call_openai(prompt=prompt, system_prompt=full_system, **kwargs)\n        if not isinstance(result, str):\n            raise ValueError(\"Expected string in Markdown\")\n        return result\n\n    modified = [dict(m) for m in messages]\n    if modified and modified[0].get(\"role\") == \"system\":\n        modified[0][\"content\"] = f\"{modified[0]['content']}\\n\\n{markdown_instruction}\"\n    else:\n        modified.insert(0, {\"role\": \"system\", \"content\": markdown_instruction})\n\n    result = call_openai(messages=modified, **kwargs)\n    if not isinstance(result, str):\n        raise ValueError(\"Expected string in Markdown\")\n    return result\n\n\n# =============================================================================\n# CLI\n# =============================================================================\n\n\nif __name__ == \"__main__\":\n    if len(sys.argv) < 2:\n        print(\"Usage: python -m openai_client_module.openai_api <prompt>\")\n        print(\"       python -m openai_client_module.openai_api --search <prompt>\")\n        print(\"       python -m openai_client_module.openai_api --json <prompt>\")\n        print()\n        print(\"Examples:\")\n        print(\"  python -m openai_client_module.openai_api 'Explain quantum mechanics'\")\n        print(\n            \"  python -m openai_client_module.openai_api --search 'What is the weather in Moscow?'\"\n        )\n        print(\n            \"  python -m openai_client_module.openai_api --json 'Return JSON with greeting field'\"\n        )\n        sys.exit(1)\n\n    mode = \"markdown\"\n    args = sys.argv[1:]\n\n    if args[0] == \"--search\":\n        mode = \"search\"\n        args = args[1:]\n    elif args[0] == \"--json\":\n        mode = \"json\"\n        args = args[1:]\n\n    user_prompt = \" \".join(args)\n\n    try:\n        print(\"Calling OpenAI API...\")\n        if mode == \"search\":\n            print(\"(with Web Search)\")\n        elif mode == \"json\":\n            print(\"(JSON mode)\")\n        print(\"-\" * 60)\n\n        if mode == \"search\":\n            result = call_openai_web_search(\n                user_prompt,\n                system_prompt=\"You are a helpful assistant. Respond in English.\",\n            )\n        elif mode == \"json\":\n            result = call_openai_structured(\n                user_prompt,\n                system_prompt=\"You are a helpful assistant. Return valid JSON.\",\n                response_format={\"type\": \"json_object\"},\n                parse=False,  # Output as string for CLI\n            )\n        else:\n            result = call_openai_markdown(\n                user_prompt,\n                system_prompt=\"You are a helpful assistant. Respond in English.\",\n            )\n\n        print(result)\n        print(\"-\" * 60)\n        print(\"Done!\")\n\n    except (APIError, ValueError) as e:\n        print(f\"Error: {e}\", file=sys.stderr)\n        sys.exit(1)\n\n\n__all__ = [\n    \"call_openai\",\n    \"call_openai_structured\",\n    \"call_openai_web_search\",\n    \"call_openai_markdown\",\n]\n"
+    },
+    {
+      "turn": 2,
+      "name": "read_file",
+      "arguments": {
+        "path": "openai_client.py"
+      },
+      "ok": true,
+      "result": "\"\"\"OpenAI API client (OpenAIClient class and context manager).\n\nText, structured output, and web search all go through the Responses API.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport logging\nimport os\nimport warnings\nfrom contextlib import contextmanager\nfrom pathlib import Path\nfrom typing import Any, Iterator, Literal, overload\n\ntry:\n    from openai import OpenAI\nexcept ImportError as err:\n    raise ImportError(\n        \"The openai library is not installed. Install it: pip install openai\"\n    ) from err\n\nfrom .openai_config import (\n    OpenAIConfig,\n    WebSearchConfig,\n    _resolve_config,\n)\nfrom .openai_config import (\n    parse_json as _parse_json,\n)\nfrom .openai_types import (\n    _ALLOWED_ROLES,\n    _FORBIDDEN_TEXT_KWARGS,\n    _get_model_info,\n    _REASONING_SAMPLING_PARAMS,\n    _RESPONSES_REJECTED_CHAT_PARAMS,\n    MODELS_REGISTRY,\n    Message,\n    ModelCategory,\n    ModelLifecycle,\n    SearchContextSize,\n    ToolChoice,\n    choose_model,\n    maybe_escalate,\n    warn_model_lifecycle,\n)\n\nlogger = logging.getLogger(__name__)\n\n# Tool fields the web-search guide places on the tool object, not the request.\n_WEB_SEARCH_TOOL_KEYS = (\"filters\", \"external_web_access\", \"return_token_budget\")\n\n\n# =============================================================================\n# Request shaping\n# =============================================================================\n\n\ndef response_format_to_text_format(response_format: dict[str, Any]) -> dict[str, Any]:\n    \"\"\"Map a Chat Completions response_format object to Responses text.format.\n\n    Chat Completions nests name/strict/schema under ``json_schema``.\n    Responses puts those fields on ``text.format`` directly.\n    \"\"\"\n    if not isinstance(response_format, dict):\n        raise ValueError(\"response_format must be a dict\")\n\n    fmt_type = response_format.get(\"type\")\n    if fmt_type == \"json_object\":\n        return {\"type\": \"json_object\"}\n    if fmt_type == \"text\":\n        return {\"type\": \"text\"}\n    if fmt_type != \"json_schema\":\n        raise ValueError(f\"Unsupported response_format type: {fmt_type!r}\")\n\n    inner = response_format.get(\"json_schema\")\n    source = inner if isinstance(inner, dict) else response_format\n    name = source.get(\"name\")\n    schema = source.get(\"schema\")\n    if not isinstance(name, str) or not name:\n        raise ValueError(\"json_schema response_format requires name\")\n    if not isinstance(schema, dict):\n        raise ValueError(\"json_schema response_format requires schema\")\n\n    result: dict[str, Any] = {\n        \"type\": \"json_schema\",\n        \"name\": name,\n        \"schema\": schema,\n    }\n    if \"strict\" in source:\n        result[\"strict\"] = source[\"strict\"]\n    if \"description\" in source:\n        result[\"description\"] = source[\"description\"]\n    return result\n\n\ndef split_instructions(\n    messages: list[Message],\n) -> tuple[None, list[dict[str, Any]]]:\n    \"\"\"Keep reusable guidance in input, mapping system to developer messages.\n\n    The first tuple element is retained for compatibility. Request-specific\n    instructions can still be passed through the top-level instructions kwarg.\n    \"\"\"\n    items: list[dict[str, Any]] = []\n    for i, message in enumerate(messages):\n        if not isinstance(message, dict):\n            raise ValueError(f\"messages[{i}] must be dict\")\n        role = message.get(\"role\")\n        if role not in _ALLOWED_ROLES:\n            raise ValueError(\n                f\"messages[{i}].role must be one of {sorted(_ALLOWED_ROLES)}\"\n            )\n        items.append({\n            \"role\": \"developer\" if role == \"system\" else role,\n            \"content\": message.get(\"content\"),\n        })\n\n    if not any(item[\"role\"] in {\"user\", \"assistant\"} for item in items):\n        raise ValueError(\n            \"Must specify a user prompt or at least one user or assistant message\"\n        )\n    return None, items\n\n\ndef _choose_model_for_messages(messages: list[Message], *, strict_schema: bool) -> str:\n    \"\"\"Route equivalent transcripts identically, preserving instruction roles.\"\"\"\n    by_role: dict[str, list[str]] = {role: [] for role in _ALLOWED_ROLES}\n    for message in messages:\n        if isinstance(message, dict) and isinstance(message.get(\"content\"), str):\n            role = message.get(\"role\")\n            if role in by_role:\n                by_role[role].append(message[\"content\"])\n    return choose_model(\n        system_prompt=\"\\n\".join(by_role[\"system\"] + by_role[\"developer\"]),\n        user_prompt=\"\\n\".join(by_role[\"user\"]),\n        attachments_text=\"\\n\".join(by_role[\"assistant\"]),\n        strict_schema=strict_schema,\n    )\n\n\ndef _refusal_text(response: Any) -> str | None:\n    output = getattr(response, \"output\", None) or []\n    for item in output:\n        content = getattr(item, \"content\", None)\n        if not isinstance(content, list):\n            continue\n        for part in content:\n            if getattr(part, \"type\", None) == \"refusal\":\n                refusal = getattr(part, \"refusal\", None)\n                if isinstance(refusal, str) and refusal:\n                    return refusal\n    return None\n\n\ndef completed_output_text(response: Any) -> str:\n    \"\"\"Return SDK ``output_text`` from a finished response.\"\"\"\n    status = getattr(response, \"status\", None)\n    if status == \"incomplete\":\n        details = getattr(response, \"incomplete_details\", None)\n        reason = getattr(details, \"reason\", None) if details is not None else None\n        raise ValueError(f\"Response incomplete ({reason})\")\n    if status == \"failed\":\n        error = getattr(response, \"error\", None)\n        raise ValueError(f\"Response failed: {getattr(error, 'message', None) or error}\")\n    if status not in (None, \"completed\"):\n        raise ValueError(\n            f\"Response is not completed (status={status}). \"\n            \"This client does not poll background jobs. Pass return_raw=True.\"\n        )\n\n    text = getattr(response, \"output_text\", None)\n    if isinstance(text, str) and text:\n        return text\n\n    refusal = _refusal_text(response)\n    if refusal:\n        raise ValueError(f\"Model refusal: {refusal}\")\n\n    output = getattr(response, \"output\", None) or []\n    texts: list[str] = []\n    for item in output:\n        if getattr(item, \"type\", None) != \"message\":\n            continue\n        content = getattr(item, \"content\", None)\n        if isinstance(content, list):\n            for part in content:\n                if getattr(part, \"type\", None) == \"output_text\":\n                    part_text = getattr(part, \"text\", \"\")\n                    if part_text:\n                        texts.append(part_text)\n        elif isinstance(content, str) and content:\n            texts.append(content)\n    if texts:\n        return \"\\n\".join(texts)\n    raise ValueError(\"Response contains no output text\")\n\n\ndef iter_output_text_deltas(stream: Any) -> Iterator[str]:\n    \"\"\"Yield text, validate the terminal response, and always close the stream.\"\"\"\n    completed = False\n    try:\n        for event in stream:\n            event_type = getattr(event, \"type\", None)\n            if event_type == \"response.output_text.delta\":\n                delta = getattr(event, \"delta\", None)\n                if delta:\n                    yield delta\n            elif event_type in {\n                \"response.completed\", \"response.incomplete\", \"response.failed\"\n            }:\n                completed_output_text(event.response)\n                completed = event_type == \"response.completed\"\n            elif event_type == \"response.refusal.done\":\n                raise ValueError(f\"Model refusal: {event.refusal}\")\n            elif event_type == \"error\":\n                message = getattr(event, \"message\", None) or \"Responses stream error\"\n                raise RuntimeError(message)\n        if not completed:\n            raise ValueError(\"Response stream ended without response.completed\")\n    finally:\n        stream.close()\n\n\ndef _get_or_create_client(\n    client: \"OpenAIClient | None\",\n    config: OpenAIConfig | None,\n    config_path: str | Path | None,\n) -> tuple[\"OpenAIClient\", bool]:\n    \"\"\"Return (client, own_client) for lifecycle management.\"\"\"\n    if client is not None:\n        return client, False\n    resolved = _resolve_config(config, config_path)\n    return OpenAIClient(resolved), True\n\n\n# =============================================================================\n# OpenAI Client\n# =============================================================================\n\n\nclass OpenAIClient:\n    \"\"\"Client for the OpenAI Responses API.\"\"\"\n\n    def __init__(self, config: OpenAIConfig | None = None):\n        \"\"\"Initialize OpenAI client.\n\n        Args:\n            config: Configuration. If None, defaults are used.\n\n        Raises:\n            ValueError: API key not found.\n        \"\"\"\n        self.config = config or OpenAIConfig()\n\n        api_key = self.config.api_key or os.getenv(\"OPENAI_API_KEY\")\n        if not api_key:\n            raise ValueError(\n                \"API key not found. Set OPENAI_API_KEY \"\n                \"or pass api_key in configuration.\"\n            )\n\n        client_kwargs: dict[str, Any] = {\n            \"api_key\": api_key,\n            \"timeout\": self.config.timeout,\n            \"max_retries\": max(0, int(self.config.max_retries)),\n        }\n        if self.config.base_url:\n            client_kwargs[\"base_url\"] = self.config.base_url\n        if self.config.organization:\n            client_kwargs[\"organization\"] = self.config.organization\n\n        self.client = OpenAI(**client_kwargs)\n\n    def close(self) -> None:\n        \"\"\"Close HTTP client.\"\"\"\n        try:\n            self.client.close()\n        except Exception:\n            pass\n\n    def _prepare_responses_params(self, kwargs: dict[str, Any]) -> dict[str, Any]:\n        \"\"\"Build a Responses request. kwargs override config and defaults.\"\"\"\n        params: dict[str, Any] = {**(self.config.defaults or {}), **kwargs}\n        params.setdefault(\"model\", self.config.model)\n\n        if \"max_tokens\" in params:\n            warnings.warn(\n                \"max_tokens is deprecated, use max_completion_tokens\",\n                DeprecationWarning,\n                stacklevel=3,\n            )\n            legacy_tokens = params.pop(\"max_tokens\")\n            params.setdefault(\"max_completion_tokens\", legacy_tokens)\n\n        legacy_max = params.pop(\"max_completion_tokens\", None)\n        if legacy_max is not None:\n            params.setdefault(\"max_output_tokens\", legacy_max)\n        elif self.config.max_completion_tokens is not None:\n            params.setdefault(\n                \"max_output_tokens\", self.config.max_completion_tokens\n            )\n\n        if \"temperature\" not in kwargs:\n            if self.config.temperature is not None:\n                params[\"temperature\"] = self.config.temperature\n\n        if \"response_format\" in params:\n            if \"text\" in params:\n                raise ValueError(\"Pass either response_format or text, not both\")\n            params[\"text\"] = {\n                \"format\": response_format_to_text_format(params.pop(\"response_format\"))\n            }\n\n        if \"reasoning_effort\" in params:\n            flat_effort = params.pop(\"reasoning_effort\")\n            reasoning = dict(params.get(\"reasoning\") or {})\n            if flat_effort is not None:\n                reasoning.setdefault(\"effort\", flat_effort)\n            if reasoning:\n                params[\"reasoning\"] = reasoning\n            else:\n                params.pop(\"reasoning\", None)\n\n        model = params.get(\"model\")\n        info = _get_model_info(model) if isinstance(model, str) else None\n        apply_reasoning = (\n            info is not None\n            and info.lifecycle == ModelLifecycle.ACTIVE\n            and info.category in {ModelCategory.STANDARD, ModelCategory.RESEARCH}\n        )\n        reasoning = params.get(\"reasoning\")\n        reasoning = dict(reasoning) if isinstance(reasoning, dict) else {}\n        if apply_reasoning and self.config.reasoning_effort:\n            reasoning.setdefault(\"effort\", self.config.reasoning_effort)\n        if reasoning:\n            params[\"reasoning\"] = reasoning\n        effort = reasoning.get(\"effort\")\n\n        if (\n            effort == \"none\"\n            and info is not None\n            and apply_reasoning\n            and not info.supports_reasoning_effort_none\n        ):\n            raise ValueError(\n                f\"{model} rejects reasoning effort none. Use low or higher.\"\n            )\n\n        sampling = _REASONING_SAMPLING_PARAMS.intersection(params)\n        if apply_reasoning and effort != \"none\" and sampling:\n            raise ValueError(\n                \"Omit temperature, top_p, and top_logprobs when reasoning \"\n                f\"effort is not none. Got {sorted(sampling)}.\"\n            )\n\n        include = params.get(\"include\") or []\n        if (\n            apply_reasoning\n            and effort != \"none\"\n            and \"message.output_text.logprobs\" in include\n        ):\n            raise ValueError(\n                \"Remove message.output_text.logprobs from include when \"\n                \"reasoning effort is not none.\"\n            )\n\n        rejected = _RESPONSES_REJECTED_CHAT_PARAMS.intersection(params)\n        if rejected:\n            raise ValueError(\n                f\"Not part of the Responses API: {sorted(rejected)}.\"\n            )\n        return params\n\n    def _reject_unusable_model(self, model: str) -> None:\n        warn_model_lifecycle(model)\n        info = _get_model_info(model)\n        if info is None:\n            return\n        if info.lifecycle == ModelLifecycle.SHUTDOWN:\n            raise ValueError(\n                f\"Model {model} shut down on {info.shutdown_date}. {info.notes}\"\n            )\n        if info.category == ModelCategory.SEARCH:\n            raise ValueError(\n                f\"{model} is a Chat Completions search model. \"\n                \"Use call_web_search().\"\n            )\n\n    def _validate_text_only(\n        self,\n        messages: list[Message],\n        request_params: dict[str, Any],\n    ) -> None:\n        \"\"\"Forbid tool parameters and require string message content.\"\"\"\n        forbidden = _FORBIDDEN_TEXT_KWARGS.intersection(request_params.keys())\n        if forbidden:\n            raise ValueError(\n                f\"Forbidden parameters for text mode: {sorted(forbidden)}. \"\n                \"Use call_web_search() for tools or return_raw=True.\"\n            )\n\n        for i, message in enumerate(messages):\n            if not isinstance(message, dict):\n                raise ValueError(f\"messages[{i}] must be dict\")\n            content = message.get(\"content\")\n            if not isinstance(content, str):\n                raise ValueError(\n                    f\"messages[{i}].content must be string (text-only mode)\"\n                )\n\n    def _build_messages(\n        self,\n        prompt: str | None = None,\n        system_prompt: str | None = None,\n        messages: list[Message] | None = None,\n    ) -> list[Message]:\n        \"\"\"Build a message list from a prompt or an existing transcript.\"\"\"\n        if messages is not None:\n            return messages\n\n        result: list[Message] = []\n        if system_prompt:\n            result.append({\"role\": \"system\", \"content\": system_prompt})\n        if prompt:\n            result.append({\"role\": \"user\", \"content\": prompt})\n        if not result:\n            raise ValueError(\n                \"Must specify prompt or messages with at least one message\"\n            )\n        return result\n\n    def _create(self, params: dict[str, Any], *, return_raw: bool) -> Any:\n        if params.get(\"background\") and not return_raw:\n            raise ValueError(\n                \"background=True is not polled by this client. \"\n                \"Pass return_raw=True and continue the job yourself.\"\n            )\n        return self.client.responses.create(**params)\n\n    @overload\n    def call(\n        self,\n        prompt: str | None = None,\n        system_prompt: str | None = None,\n        messages: list[Message] | None = None,\n        *,\n        stream: Literal[False] = False,\n        return_raw: Literal[False] = False,\n        auto_model: bool = False,\n        resolve_snapshot: bool = False,\n        **kwargs: Any,\n    ) -> str: ...\n\n    @overload\n    def call(\n        self,\n        prompt: str | None = None,\n        system_prompt: str | None = None,\n        messages: list[Message] | None = None,\n        *,\n        stream: Literal[True],\n        return_raw: Literal[False] = False,\n        auto_model: bool = False,\n        resolve_snapshot: bool = False,\n        **kwargs: Any,\n    ) -> Iterator[str]: ...\n\n    @overload\n    def call(\n        self,\n        prompt: str | None = None,\n        system_prompt: str | None = None,\n        messages: list[Message] | None = None,\n        *,\n        stream: bool = False,\n        return_raw: Literal[True],\n        auto_model: bool = False,\n        resolve_snapshot: bool = False,\n        **kwargs: Any,\n    ) -> Any: ...\n\n    def call(\n        self,\n        prompt: str | None = None,\n        system_prompt: str | None = None,\n        messages: list[Message] | None = None,\n        stream: bool = False,\n        return_raw: bool = False,\n        auto_model: bool = False,\n        resolve_snapshot: bool = False,\n        **kwargs: Any,\n    ) -> str | Iterator[str] | Any:\n        \"\"\"Call a model through the Responses API.\n\n        System text becomes a cacheable developer message in ``input``.\n        ``max_completion_tokens`` is sent as ``max_output_tokens``. A ``response_format``\n        is translated to ``text.format``.\n\n        Args:\n            prompt: User prompt.\n            system_prompt: Reusable developer guidance at the start of input.\n            messages: Message list (alternative to prompt/system_prompt).\n            stream: If True, returns an iterator of text deltas.\n            return_raw: If True, returns the raw response or stream.\n            auto_model: Choose gpt-6-luna or gpt-6.2-sol from the prompt.\n            resolve_snapshot: Replace a registry alias with its snapshot.\n            **kwargs: Responses API parameters.\n\n        Returns:\n            Response text, an iterator of text deltas, or the raw object.\n\n        Raises:\n            ValueError: Invalid parameters, a shutdown model, or empty output.\n        \"\"\"\n        msgs = self._build_messages(prompt, system_prompt, messages)\n\n        if auto_model and \"model\" not in kwargs:\n            kwargs[\"model\"] = _choose_model_for_messages(\n                msgs, strict_schema=\"response_format\" in kwargs or \"text\" in kwargs\n            )\n\n        request_params = self._prepare_responses_params(kwargs)\n        model = request_params.get(\"model\", self.config.model)\n        if resolve_snapshot and model in MODELS_REGISTRY:\n            model = MODELS_REGISTRY[model].snapshot\n            request_params[\"model\"] = model\n        if isinstance(model, str):\n            self._reject_unusable_model(model)\n\n        if not return_raw:\n            self._validate_text_only(msgs, request_params)\n\n        _, items = split_instructions(msgs)\n        request_params[\"input\"] = items\n\n        if stream:\n            request_params[\"stream\"] = True\n            if return_raw:\n                return self._create(request_params, return_raw=True)\n\n            def _stream() -> Iterator[str]:\n                stream_obj = self._create(request_params, return_raw=False)\n                yield from iter_output_text_deltas(stream_obj)\n\n            return _stream()\n\n        response = self._create(request_params, return_raw=return_raw)\n        if return_raw:\n            return response\n        return completed_output_text(response)\n\n    def call_structured(\n        self,\n        prompt: str | None = None,\n        system_prompt: str | None = None,\n        messages: list[Message] | None = None,\n        *,\n        response_format: dict[str, Any],\n        parse: bool = True,\n        auto_model: bool = False,\n        resolve_snapshot: bool = False,\n        auto_escalate: bool = False,\n        **kwargs: Any,\n    ) -> Any:\n        \"\"\"Call expecting JSON. ``response_format`` is sent as ``text.format``.\n\n        Prefer ``{\"type\": \"json_schema\", ...}`` with ``strict: true``.\n        ``json_object`` is still accepted and warns. Escalation to the capable\n        model is off unless ``auto_escalate=True``.\n        \"\"\"\n        if kwargs.get(\"stream\") is True:\n            raise ValueError(\n                \"call_structured does not support stream=True (needs complete JSON)\"\n            )\n\n        fmt_type = (\n            response_format.get(\"type\") if isinstance(response_format, dict) else None\n        )\n        if fmt_type == \"json_object\":\n            warnings.warn(\n                \"response_format type 'json_object' does not enforce a schema. \"\n                \"Prefer type 'json_schema' with strict=True.\",\n                UserWarning,\n                stacklevel=2,\n            )\n\n        if auto_model and \"model\" not in kwargs:\n            kwargs[\"model\"] = _choose_model_for_messages(\n                self._build_messages(prompt, system_prompt, messages), strict_schema=True\n            )\n\n        text = self.call(\n            prompt=prompt,\n            system_prompt=system_prompt,\n            messages=messages,\n            stream=False,\n            return_raw=False,\n            response_format=response_format,\n            auto_model=auto_model,\n            resolve_snapshot=resolve_snapshot,\n            **kwargs,\n        )\n        if not isinstance(text, str):\n            raise ValueError(\"Expected string, but got non-string result\")\n\n        if auto_escalate and fmt_type in {\"json_object\", \"json_schema\"}:\n            escalate_to = maybe_escalate(text, strict_schema=True)\n            current_model = kwargs.get(\n                \"model\", (self.config.defaults or {}).get(\"model\", self.config.model)\n            )\n            current_info = _get_model_info(current_model)\n            current_snapshot = current_info.snapshot if current_info else current_model\n            target_info = _get_model_info(escalate_to) if escalate_to else None\n            target_snapshot = target_info.snapshot if target_info else escalate_to\n            if escalate_to and target_snapshot != current_snapshot:\n                logger.info(\n                    \"Structured output invalid JSON; escalating %s -> %s\",\n                    current_model,\n                    escalate_to,\n                )\n                text = self.call(\n                    prompt=prompt,\n                    system_prompt=system_prompt,\n                    messages=messages,\n                    stream=False,\n                    return_raw=False,\n                    response_format=response_format,\n                    auto_model=False,\n                    resolve_snapshot=resolve_snapshot,\n                    **{**kwargs, \"model\": escalate_to},\n                )\n                if not isinstance(text, str):\n                    raise ValueError(\"Expected string, but got non-string result\")\n\n        return _parse_json(text) if parse else text\n\n    def call_web_search(\n        self,\n        prompt: str | None = None,\n        system_prompt: str | None = None,\n        messages: list[Message] | None = None,\n        model: str | None = None,\n        tool_choice: ToolChoice | str | None = None,\n        search_context_size: SearchContextSize | str | None = None,\n        user_location: dict[str, Any] | None = None,\n        include_sources: bool = False,\n        return_raw: bool = False,\n        resolve_snapshot: bool = False,\n        **kwargs: Any,\n    ) -> str | Any:\n        \"\"\"Call the Responses API with the hosted ``web_search`` tool.\n\n        The default model is ``web_search.model`` (``gpt-6.2-astra``).\n        ``tool_choice`` ``auto``, ``required``, and ``none`` match the API.\n        \"\"\"\n        if kwargs.get(\"stream\"):\n            raise ValueError(\"call_web_search does not stream.\")\n\n        msgs = self._build_messages(prompt, system_prompt, messages)\n        ws_config = self.config.web_search or WebSearchConfig()\n\n        if model is not None:\n            kwargs[\"model\"] = model\n        elif \"model\" not in kwargs:\n            kwargs[\"model\"] = ws_config.model or self.config.model\n\n        if tool_choice is not None:\n            kwargs[\"tool_choice\"] = str(tool_choice)\n        elif \"tool_choice\" not in kwargs:\n            kwargs[\"tool_choice\"] = str(ws_config.tool_choice)\n\n        kw_size = kwargs.pop(\"search_context_size\", None)\n        size = search_context_size or kw_size or ws_config.search_context_size\n        kw_location = kwargs.pop(\"user_location\", None)\n        location = user_location if user_location is not None else kw_location\n        if location is None:\n            location = ws_config.user_location\n\n        request_params = self._prepare_responses_params(kwargs)\n        effective_model = request_params.get(\"model\", self.config.model)\n        if resolve_snapshot and effective_model in MODELS_REGISTRY:\n            effective_model = MODELS_REGISTRY[effective_model].snapshot\n            request_params[\"model\"] = effective_model\n        if isinstance(effective_model, str):\n            self._reject_unusable_model(effective_model)\n\n        if \"tools\" in request_params:\n            raise ValueError(\"call_web_search sets the web_search tool. Do not pass tools.\")\n\n        tool: dict[str, Any] = {\n            \"type\": \"web_search\",\n            \"search_context_size\": str(size),\n        }\n        if location:\n            tool[\"user_location\"] = location\n        for key in _WEB_SEARCH_TOOL_KEYS:\n            if key in request_params:\n                tool[key] = request_params.pop(key)\n        request_params[\"tools\"] = [tool]\n\n        choice = request_params.pop(\"tool_choice\", \"auto\")\n        if str(choice) != \"auto\":\n            request_params[\"tool_choice\"] = str(choice)\n\n        if include_sources:\n            include_list = list(request_params.get(\"include\") or [])\n            if \"web_search_call.action.sources\" not in include_list:\n                include_list.append(\"web_search_call.action.sources\")\n            request_params[\"include\"] = include_list\n\n        _, items = split_instructions(msgs)\n        request_params[\"input\"] = items\n\n        response = self._create(request_params, return_raw=return_raw)\n        if return_raw:\n            return response\n        return completed_output_text(response)\n\n\n# =============================================================================\n# Context Manager\n# =============================================================================\n\n\n@contextmanager\ndef openai_client(\n    config: OpenAIConfig | None = None,\n    config_path: str | Path | None = None,\n):\n    \"\"\"Context manager for creating a client.\n\n    Example:\n        >>> with openai_client() as client:\n        ...     response = client.call(\"Hello\")\n    \"\"\"\n    resolved_config = _resolve_config(config, config_path)\n    client = OpenAIClient(resolved_config)\n    try:\n        yield client\n    finally:\n        client.close()\n\n\n__all__ = [\n    \"OpenAIClient\",\n    \"openai_client\",\n    \"_get_or_create_client\",\n    \"response_format_to_text_format\",\n    \"split_instructions\",\n    \"completed_output_text\",\n    \"iter_output_text_deltas\",\n]\n"
+    },
+    {
+      "turn": 3,
+      "name": "read_file",
+      "arguments": {
+        "path": "pyproject.toml"
+      },
+      "ok": true,
+      "result": "[tool.ruff]\ntarget-version = \"py310\"\nline-length = 100\nextend-exclude = [\"_work\", \"audit\"]\n\n[tool.ruff.lint]\nselect = [\"E4\", \"E7\", \"E9\", \"F\"]\n"
+    },
+    {
+      "turn": 4,
+      "name": "replace_text",
+      "arguments": {
+        "path": "openai_config.py",
+        "old": "            yaml.YAMLError: YAML parsing error.\n",
+        "new": "            yaml.YAMLError: YAML syntax or configuration validation error.\n"
+      },
+      "ok": true,
+      "result": "ok"
+    },
+    {
+      "turn": 5,
+      "name": "replace_text",
+      "arguments": {
+        "path": "openai_config.py",
+        "old": "                data = yaml.safe_load(f) or {}\n        except yaml.YAMLError as e:\n            raise yaml.YAMLError(f\"YAML parsing error: {path}: {e}\") from e\n\n        # API key",
+        "new": "                data = yaml.safe_load(f)\n        except yaml.YAMLError as e:\n            raise yaml.YAMLError(f\"YAML parsing error: {path}: {e}\") from e\n\n        if data is None:\n            data = {}\n        elif not isinstance(data, dict):\n            raise yaml.YAMLError(f\"{path}: configuration root must be a mapping or null\")\n\n        # API key"
+      },
+      "ok": true,
+      "result": "ok"
+    },
+    {
+      "turn": 6,
+      "name": "replace_text",
+      "arguments": {
+        "path": "openai_config.py",
+        "old": "        if web_search_data and isinstance(web_search_data, dict):\n            web_search_config = WebSearchConfig(\n                tool_choice=web_search_data.get(\"tool_choice\", \"auto\"),\n                search_context_size=web_search_data.get(\n                    \"search_context_size\", \"medium\"\n                ),\n                user_location=web_search_data.get(\"user_location\"),\n                model=web_search_data.get(\"model\", \"gpt-6.2-astra\"),\n            )",
+        "new": "        if web_search_data is not None and not isinstance(web_search_data, dict):\n            raise yaml.YAMLError(f\"{path}: web_search must be a mapping or null\")\n        if web_search_data:\n            tool_choice = web_search_data.get(\"tool_choice\", \"auto\")\n            if tool_choice not in (\"auto\", \"required\", \"none\"):\n                raise yaml.YAMLError(f\"{path}: web_search.tool_choice must be auto, required, or none\")\n            search_context_size = web_search_data.get(\"search_context_size\", \"medium\")\n            if search_context_size not in (\"low\", \"medium\", \"high\"):\n                raise yaml.YAMLError(f\"{path}: web_search.search_context_size must be low, medium, or high\")\n            user_location = web_search_data.get(\"user_location\")\n            if user_location is not None and not isinstance(user_location, dict):\n                raise yaml.YAMLError(f\"{path}: web_search.user_location must be a mapping or null\")\n            model = web_search_data.get(\"model\", \"gpt-6.2-astra\")\n            if model is not None and not isinstance(model, str):\n                raise yaml.YAMLError(f\"{path}: web_search.model must be a string or null\")\n            web_search_config = WebSearchConfig(\n                tool_choice=tool_choice,\n                search_context_size=search_context_size,\n                user_location=user_location,\n                model=model,\n            )"
+      },
+      "ok": true,
+      "result": "ok"
+    },
+    {
+      "turn": 7,
+      "name": "replace_text",
+      "arguments": {
+        "path": "openai_config.py",
+        "old": "            config_path: Path to file. If None, searches automatically.\n",
+        "new": "            config_path: Path to file. If None, searches automatically and\n                warns and uses defaults if the discovered YAML is invalid.\n"
+      },
+      "ok": true,
+      "result": "ok"
+    },
+    {
+      "turn": 8,
+      "name": "replace_text",
+      "arguments": {
+        "path": "openai_config.py",
+        "old": "            yaml.YAMLError: YAML syntax or configuration validation error.\n        \"\"\"\n        if config_path is None:\n            config_path = cls._find_config_path()\n        if config_path is None:\n            return cls()\n\n        path = Path(config_path)\n",
+        "new": "            yaml.YAMLError: Invalid YAML in an explicitly passed file.\n        \"\"\"\n        if config_path is None:\n            return cls._load_discovered_config() or cls()\n        return cls._load_yaml(Path(config_path))\n\n    @classmethod\n    def _load_discovered_config(cls) -> OpenAIConfig | None:\n        path = cls._find_config_path()\n        if path is None:\n            return cls()\n        try:\n            return cls._load_yaml(path)\n        except yaml.YAMLError as e:\n            logger.warning(\"Config parsing error, using defaults: %s\", e)\n            return None\n\n    @classmethod\n    def _load_yaml(cls, path: Path) -> OpenAIConfig:\n"
+      },
+      "ok": true,
+      "result": "ok"
+    },
+    {
+      "turn": 9,
+      "name": "replace_text",
+      "arguments": {
+        "path": "openai_config.py",
+        "old": "        return OpenAIConfig.from_yaml()\n    except FileNotFoundError:\n        return None\n    except yaml.YAMLError as e:\n        logger.warning(\"Config parsing error, using defaults: %s\", e)\n        return None",
+        "new": "        return OpenAIConfig._load_discovered_config()\n    except FileNotFoundError:\n        return None"
+      },
+      "ok": true,
+      "result": "ok"
+    },
+    {
+      "turn": 10,
+      "name": "replace_text",
+      "arguments": {
+        "path": "openai_config.py",
+        "old": "                raise yaml.YAMLError(f\"{path}: web_search.tool_choice must be auto, required, or none\")\n            search_context_size = web_search_data.get(\"search_context_size\", \"medium\")\n            if search_context_size not in (\"low\", \"medium\", \"high\"):\n                raise yaml.YAMLError(f\"{path}: web_search.search_context_size must be low, medium, or high\")",
+        "new": "                raise yaml.YAMLError(\n                    f\"{path}: web_search.tool_choice must be auto, required, or none\"\n                )\n            search_context_size = web_search_data.get(\"search_context_size\", \"medium\")\n            if search_context_size not in (\"low\", \"medium\", \"high\"):\n                raise yaml.YAMLError(\n                    f\"{path}: web_search.search_context_size must be low, medium, or high\"\n                )"
+      },
+      "ok": true,
+      "result": "ok"
+    },
+    {
+      "turn": 11,
+      "name": "write_file",
+      "arguments": {
+        "path": "tests/test_config.py",
+        "content": "\"\"\"Offline regression tests for YAML loading and configuration resolution.\"\"\"\n\nimport os\nimport sys\nimport unittest\nfrom contextlib import contextmanager\nfrom io import StringIO\nfrom pathlib import Path\nfrom unittest.mock import patch\n\nimport yaml\n\nimport test_client as base\n\nconfig_module = sys.modules[f\"{base.SPEC.name}.openai_config\"]\nOpenAIConfig = base.package.OpenAIConfig\n\n\n@contextmanager\ndef config_files(files, *, key=\"environment-placeholder\", discovered=None):\n    env = {} if key is None else {\"OPENAI_API_KEY\": key}\n    if discovered is not None:\n        env[\"OPENAI_CONFIG_PATH\"] = str(discovered)\n    with (\n        patch.dict(os.environ, env, clear=True),\n        patch.object(Path, \"exists\", autospec=True, side_effect=files.__contains__),\n        patch.object(Path, \"open\", autospec=True, side_effect=lambda path, *a, **kw: StringIO(files[path])),\n    ):\n        yield\n\n\nclass ConfigLoadingTests(unittest.TestCase):\n    path = Path(\"selected.yaml\")\n    malformed = (\n        (\"[\", \"YAML parsing error\"),\n        (\"[one]\", \"root\"),\n        (\"[]\", \"root\"),\n        (\"text\", \"root\"),\n        ('\"\"', \"root\"),\n        (\"false\", \"root\"),\n        (\"0\", \"root\"),\n        (\"web_search: [one]\", \"web_search must\"),\n        (\"web_search: []\", \"web_search must\"),\n        ('web_search: \"\"', \"web_search must\"),\n        (\"web_search: false\", \"web_search must\"),\n        (\"web_search: 0\", \"web_search must\"),\n        (\"web_search: {tool_choice: [auto]}\", \"web_search.tool_choice\"),\n        (\"web_search: {search_context_size: huge}\", \"web_search.search_context_size\"),\n        (\"web_search: {user_location: []}\", \"web_search.user_location\"),\n        (\"web_search: {model: false}\", \"web_search.model\"),\n    )\n\n    def test_explicit_invalid_yaml_raises_with_path_and_problem(self):\n        for source, problem in self.malformed:\n            with self.subTest(source=source), config_files({self.path: source}):\n                with self.assertRaises(yaml.YAMLError) as error:\n                    OpenAIConfig.from_yaml(self.path)\n                self.assertIn(str(self.path), str(error.exception))\n                self.assertIn(problem, str(error.exception))\n\n    def test_discovered_invalid_yaml_warns_and_uses_defaults(self):\n        path = Path(\"openai_config.yaml\")\n        for source, problem in self.malformed:\n            with self.subTest(source=source), config_files({path: source}):\n                with self.assertLogs(config_module.__name__, level=\"WARNING\") as logs:\n                    config = OpenAIConfig.from_yaml()\n                self.assertEqual(config, OpenAIConfig())\n                self.assertIn(str(path), logs.output[0])\n                self.assertIn(problem, logs.output[0])\n\n    def test_empty_and_null_yaml_keep_defaults(self):\n        for source in (\"\", \"# comment only\", \"null\", \"{}\", \"web_search: null\", \"web_search: {}\"):\n            with self.subTest(source=source), config_files({self.path: source}):\n                self.assertEqual(\n                    OpenAIConfig.from_yaml(self.path),\n                    OpenAIConfig(api_key=\"environment-placeholder\"),\n                )\n\n    def test_valid_web_search_and_token_precedence(self):\n        source = \"\"\"\\\napi_key: ignored-file-key\nmax_completion_tokens: 64\nmax_tokens: 32\nweb_search:\n  model: null\n  tool_choice: required\n  search_context_size: high\n  user_location: {type: approximate, country: US}\n\"\"\"\n        with config_files({self.path: source}, key=None):\n            config = OpenAIConfig.from_yaml(self.path)\n        self.assertEqual(config, OpenAIConfig(\n            max_completion_tokens=64,\n            web_search=base.package.WebSearchConfig(\n                model=None, tool_choice=\"required\", search_context_size=\"high\",\n                user_location={\"type\": \"approximate\", \"country\": \"US\"},\n            ),\n        ))\n        with config_files({self.path: source.replace(\"64\", \"null\")}):\n            self.assertEqual(OpenAIConfig.from_yaml(self.path).max_completion_tokens, 32)\n\n    def test_client_configuration_precedence_and_discovery_fallback(self):\n        discovered = Path(\"environment.yaml\")\n        files = {\n            self.path: \"model: gpt-6-luna\",\n            discovered: \"model: ignored\\nweb_search: false\",\n            Path(\"openai_config.yaml\"): \"model: gpt-6.1-terra\",\n        }\n        with (\n            config_files(files, discovered=discovered),\n            patch.object(base.client_module, \"OpenAI\") as sdk,\n        ):\n            supplied = OpenAIConfig(model=\"gpt-6.1-terra\")\n            with base.package.openai_client(config=supplied, config_path=discovered) as client:\n                self.assertIs(client.config, supplied)\n            with base.package.openai_client(config_path=self.path) as client:\n                self.assertEqual(client.config.model, \"gpt-6-luna\")\n            with self.assertRaises(yaml.YAMLError):\n                with base.package.openai_client(config_path=discovered):\n                    self.fail(\"Invalid explicit configuration should not create a client\")\n            self.assertEqual(sdk.call_count, 2)\n            with self.assertLogs(config_module.__name__, level=\"WARNING\") as logs:\n                with base.package.openai_client() as client:\n                    self.assertEqual(client.config, OpenAIConfig())\n            self.assertIn(str(discovered), logs.output[0])\n            self.assertIn(\"web_search\", logs.output[0])\n            self.assertEqual(sdk.call_args.kwargs[\"api_key\"], \"environment-placeholder\")\n"
+      },
+      "ok": true,
+      "result": "ok"
+    }
+  ],
+  "responses": [
+    {
+      "id": "resp_03247638ef9b216e016b181409dfa887d289a6e1ee422eb3b1",
+      "access_programs": {
+        "cyber": "standard"
+      },
+      "created_at": 1796740106.0,
+      "metadata": {},
+      "model": "gpt-6.2-sol",
+      "object": "response",
+      "output": [
+        {
+          "arguments": "{}",
+          "call_id": "call_7102e7f2bea4411da978b6189297fd5f",
+          "name": "list_files",
+          "type": "function_call",
+          "id": "fc_03247638ef9b216e016b18140ab8c087d29dc45ee72467dc30",
+          "status": "completed"
+        }
+      ],
+      "parallel_tool_calls": true,
+      "temperature": 1.0,
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "name": "list_files",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "List files in this repository export."
+        },
+        {
+          "name": "read_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Read a UTF-8 repository file."
+        },
+        {
+          "name": "replace_text",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "new": {
+                "type": "string"
+              },
+              "old": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "old",
+              "new"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Replace one exact text occurrence in an existing Python file, preserving encoding and line endings."
+        },
+        {
+          "name": "write_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Create a new Python test file. Existing tests cannot be overwritten."
+        },
+        {
+          "name": "run_tests",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Run the offline unittest suite with the installed project dependencies."
+        }
+      ],
+      "top_p": 1.0,
+      "background": false,
+      "completed_at": 1796740106.0,
+      "image": {
+        "context_compression": "disabled"
+      },
+      "input_transformations": [],
+      "max_output_tokens": 5000,
+      "prompt_cache_retention": "24h",
+      "reasoning": {
+        "context": "all_turns",
+        "effort": "medium",
+        "mode": "standard"
+      },
+      "service_tier": "default",
+      "status": "completed",
+      "text": {
+        "format": {
+          "type": "text"
+        },
+        "verbosity": "medium"
+      },
+      "tool_usage": {
+        "image_gen": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          },
+          "output_tokens": 0,
+          "total_tokens": 0,
+          "output_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          }
+        },
+        "web_search": {
+          "num_requests": 0
+        }
+      },
+      "top_logprobs": 0,
+      "truncation": "disabled",
+      "usage": {
+        "input_tokens": 452,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 0
+          }
+        },
+        "output_tokens": 14,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 466
+      },
+      "billing": {
+        "payer": "developer"
+      },
+      "frequency_penalty": 0.0,
+      "presence_penalty": 0.0,
+      "store": false
+    },
+    {
+      "id": "resp_03247638ef9b216e016b18140b181087d2b5864f1045a366fb",
+      "access_programs": {
+        "cyber": "standard"
+      },
+      "created_at": 1796740107.0,
+      "metadata": {},
+      "model": "gpt-6.2-sol",
+      "object": "response",
+      "output": [
+        {
+          "arguments": "{\"path\": \"openai_config.py\"}",
+          "call_id": "call_48600f6bc679465dbb130ca9019b48d0",
+          "name": "read_file",
+          "type": "function_call",
+          "id": "fc_03247638ef9b216e016b18140c5ac487d287f925aa454d3fb3",
+          "status": "completed"
+        },
+        {
+          "arguments": "{\"path\": \"tests/test_contracts.py\"}",
+          "call_id": "call_69e7d49c654d4f5886cde027a0832dc9",
+          "name": "read_file",
+          "type": "function_call",
+          "id": "fc_03247638ef9b216e016b18140dbbb487d2aa31014861c59fca",
+          "status": "completed"
+        },
+        {
+          "arguments": "{\"path\": \"tests/test_client.py\"}",
+          "call_id": "call_de1aa384e05748438007f9477ce1ce1e",
+          "name": "read_file",
+          "type": "function_call",
+          "id": "fc_03247638ef9b216e016b18140dbbb487d2b7c86e3614cc2940",
+          "status": "completed"
+        },
+        {
+          "arguments": "{\"path\": \"AGENTS.md\"}",
+          "call_id": "call_92efb2feb103478c972a762e5eeec430",
+          "name": "read_file",
+          "type": "function_call",
+          "id": "fc_03247638ef9b216e016b18140dbbb487d28055051121c0f3e3",
+          "status": "completed"
+        },
+        {
+          "arguments": "{\"path\": \"openai_config.yaml\"}",
+          "call_id": "call_9f9847607d864965970d871cd59881cf",
+          "name": "read_file",
+          "type": "function_call",
+          "id": "fc_03247638ef9b216e016b18140dbbb487d2b3fc8c0276cde20e",
+          "status": "completed"
+        }
+      ],
+      "parallel_tool_calls": true,
+      "temperature": 1.0,
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "name": "list_files",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "List files in this repository export."
+        },
+        {
+          "name": "read_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Read a UTF-8 repository file."
+        },
+        {
+          "name": "replace_text",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "new": {
+                "type": "string"
+              },
+              "old": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "old",
+              "new"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Replace one exact text occurrence in an existing Python file, preserving encoding and line endings."
+        },
+        {
+          "name": "write_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Create a new Python test file. Existing tests cannot be overwritten."
+        },
+        {
+          "name": "run_tests",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Run the offline unittest suite with the installed project dependencies."
+        }
+      ],
+      "top_p": 1.0,
+      "background": false,
+      "completed_at": 1796740109.0,
+      "image": {
+        "context_compression": "disabled"
+      },
+      "input_transformations": [],
+      "max_output_tokens": 5000,
+      "prompt_cache_retention": "24h",
+      "reasoning": {
+        "context": "all_turns",
+        "effort": "medium",
+        "mode": "standard"
+      },
+      "service_tier": "default",
+      "status": "completed",
+      "text": {
+        "format": {
+          "type": "text"
+        },
+        "verbosity": "medium"
+      },
+      "tool_usage": {
+        "image_gen": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          },
+          "output_tokens": 0,
+          "total_tokens": 0,
+          "output_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          }
+        },
+        "web_search": {
+          "num_requests": 0
+        }
+      },
+      "top_logprobs": 0,
+      "truncation": "disabled",
+      "usage": {
+        "input_tokens": 582,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 0
+          }
+        },
+        "output_tokens": 105,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 687
+      },
+      "billing": {
+        "payer": "developer"
+      },
+      "frequency_penalty": 0.0,
+      "presence_penalty": 0.0,
+      "store": false
+    },
+    {
+      "id": "resp_03247638ef9b216e016b18140e2b3487d2a52f5029cf9d3b87",
+      "access_programs": {
+        "cyber": "standard"
+      },
+      "created_at": 1796740110.0,
+      "metadata": {},
+      "model": "gpt-6.2-sol",
+      "object": "response",
+      "output": [
+        {
+          "arguments": "{\"path\": \"openai_api.py\"}",
+          "call_id": "call_1b23c2dca213470496b637327638fc91",
+          "name": "read_file",
+          "type": "function_call",
+          "id": "fc_03247638ef9b216e016b18140f4ae487d2a7bb009bfef24caa",
+          "status": "completed"
+        },
+        {
+          "arguments": "{\"path\": \"openai_client.py\"}",
+          "call_id": "call_cb13e8f8a2f743189a53a61b77d7f760",
+          "name": "read_file",
+          "type": "function_call",
+          "id": "fc_03247638ef9b216e016b18141010dc87d2aa06dc161208b26f",
+          "status": "completed"
+        }
+      ],
+      "parallel_tool_calls": true,
+      "temperature": 1.0,
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "name": "list_files",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "List files in this repository export."
+        },
+        {
+          "name": "read_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Read a UTF-8 repository file."
+        },
+        {
+          "name": "replace_text",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "new": {
+                "type": "string"
+              },
+              "old": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "old",
+              "new"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Replace one exact text occurrence in an existing Python file, preserving encoding and line endings."
+        },
+        {
+          "name": "write_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Create a new Python test file. Existing tests cannot be overwritten."
+        },
+        {
+          "name": "run_tests",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Run the offline unittest suite with the installed project dependencies."
+        }
+      ],
+      "top_p": 1.0,
+      "background": false,
+      "completed_at": 1796740112.0,
+      "image": {
+        "context_compression": "disabled"
+      },
+      "input_transformations": [],
+      "max_output_tokens": 5000,
+      "prompt_cache_retention": "24h",
+      "reasoning": {
+        "context": "all_turns",
+        "effort": "medium",
+        "mode": "standard"
+      },
+      "service_tier": "default",
+      "status": "completed",
+      "text": {
+        "format": {
+          "type": "text"
+        },
+        "verbosity": "medium"
+      },
+      "tool_usage": {
+        "image_gen": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          },
+          "output_tokens": 0,
+          "total_tokens": 0,
+          "output_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          }
+        },
+        "web_search": {
+          "num_requests": 0
+        }
+      },
+      "top_logprobs": 0,
+      "truncation": "disabled",
+      "usage": {
+        "input_tokens": 8406,
+        "input_tokens_details": {
+          "cache_write_tokens": 8403,
+          "cached_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 8403
+          }
+        },
+        "output_tokens": 54,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 8460
+      },
+      "billing": {
+        "payer": "developer"
+      },
+      "frequency_penalty": 0.0,
+      "presence_penalty": 0.0,
+      "store": false
+    },
+    {
+      "id": "resp_03247638ef9b216e016b1814106df487d29d78752a9f3f04d8",
+      "access_programs": {
+        "cyber": "standard"
+      },
+      "created_at": 1796740112.0,
+      "metadata": {},
+      "model": "gpt-6.2-sol",
+      "object": "response",
+      "output": [
+        {
+          "id": "rs_03247638ef9b216e016b1814218a5c87d2b163ca86dd13e4bf",
+          "summary": [],
+          "type": "reasoning",
+          "content": [],
+          "encrypted_content": "gAAAAABrGBQhB4gFasYfbRwO7-hJMDf7w0HUq4A-TGCFIUYKvjHAQlGGEls0r4l-IwTxeTsazAieBiOo7iJemLUcbprOkMNjtQxMlyql_nyUfRBbBMWsspfP1-uCceiV86zmh6ACaMwMH_HBloTO7mYFTJFqW3LrzXtjwXA4Wi2UHSqmWhLTtWsWqcMehlCfFQRjJB_d9cc1FfddxnUkklyIpnyRQd9-4r-NG7DnhqcLEVUraIhyW4VQjCy61pl4-v2jMzJjBK8-f3q7Bkq89LMhQNQh27ZO84fvvefY0IuoUm18ujHHI4xuA4CajjDG47irkAEkXJKqNm7TJC2tlknAQ-bx1iujmYxmglR4Y9Jq29oQBd-KA9vZVwGOYhAeujRNVwrsDfY0eyQ0hvpo2s1VeWpCNmlEBQ461y_13Hj6bbMANZ702w1fUh0BpqkiA_cheqX5vRSfwIMXo6wEa8YH3aVhNxbtMZnC6U0L_Z9-TjFDLPxOE0R445ce9B0TE9ID6JCgPsTqw9diSFQlkO6Ypcg1QkJcXqncAnfCfXqsE1nO8lk96HOTQCNgaNr4k4ORT5ha73xC1kfj_mtP9M-uuygOIXKYHrsa9IgvIRx1zQxJT7EZJ8ekcgKr-tXr7D0SOXMbMLmvxSZuF237V2yaL8WPa4KDgujSjAdHlmxE1asqHlv6_7kft06YAg0jYnKxoG0h_Y3RqkGoSvO0Cd8LY18lTQ3NJlrVn2dvI0Cyg1Xzh4Maqhz4McP7e8rYRsBhUQaR9dQFryxIHzznxpg1E7c4JUKAdaiozQes78TiXSFDmo0iOrEd-ridT0WJ165R5PMdzhX_8x1g7_24KcQALOqq3Va3aqIX-wf-cniMXEHQQPQ6Ffgv4KQQN2y1ECe7Hyv17emooQbvzp4-8tXacYA67AgFrPrTia8gwWK4SYrnuGX4w6dfn4vbNlQLWlgZ9_KJYQMNFyCCNSw2Twl9FfZKV18Cqx9Ac6AEB8eRXVktCdeBqrEKtmkrX68EyjShBT_daDOpmofR24NNtZIB5rZuhLAcQGn3vfhwnwXF-njrQ8EI10ECKTn4QZ5DrD7oYlwmxadWAIRjb-3QzTxtRDVBYt6dLONnL-Z1nzSwqnpgQsoXzIpO2DW4oFZUtnAESr-Zurm5JSPQZkzgEcUkxDqkP__B7QsAPjF3AXT8-5oddTYhn9iazgHuLbkXR6umgIML5pTSY642WEAFbmMqrhUo1wCjUBOYZ0i6bQnJyRYmCFd9PIOu_ivqtQysq9TiTO6lSFLFtnjWqaGc6uRRwFLTYBcED-YokmHOiUAIDTEAO49Gnw8Q2qFH4SZNURvxcv5SZIUApbw8UdTAD7MLcB6JTZqPCyknVAFJvXVOWZt8PhCJgJjjrAf94fys5V4T-tvqbIpfFa1M_XPVpEv4S5AFSqRx_eZZYlB3XIREF6OJNTlTv1Zms-lOHGV5gUO3qFHoC319DylNoI40aeZ6Vyf1SBQtdEYvB_ldzZffX7aQuP9WGBQsIerQCpFTIuWXyHCs9mBo-qBMzUxuzHJpzIid0IiXN9uEqk5oiO2Vn_E5hg1LpxKNJkkdT5fBbWGaDxeY8qOODFUNx6tnGc5-vaQjVHc1sOXmC5s88YUUFCC-UC0tckpTv69OagKT9FD-C9HVv9Zda91EnF9eFoYYIdmr7OwA4Emk7--d7K3NGlOgBvTLixhrMu765a38vS2W9ig4GfoiSuOjZk6YbWytXdB8kWZywyOQFTjAwZZeDq4VOx7UsXxyv80U_rIFzAm2XeBGfUCTe5EiKmu3H0qPeEFPUHyUz9O0uoSnp-Tv1WVGfusZPZArVrE5x3JJ2UJpK5G4c9QpI7u6kYwK3vyIOg2OKjYhgWmEDmIyW13WRAcfxEsB5ISKwCRXTc57-NE-wI4SND8NnGCVDVEtGB1vQh7C68xN0mrKV0EmN7-U35Hlo_MS1KAh9AITayZAAVJX4Zz4io11D801e8U1xGlCDfa-WZDU6CdRA9p_swXSvgRj9cbqTZHBNF7jUW6Lmc1fpzCUueobaInCypXn0e1_6iVAM8Y8lEYeh5ZnXgi2GlWseXvIld89Y4eznRSmDuAyDOaLmF4OFoIip_t0yscvtn7Wfg522hwy7Xp9DboH_AvMPElvZ_FFHWmXPYuIm_iLxhoNlEM17GDMMR_gg7Xc4Yw1F5vSKnThc02E6TxZ5f3yWoGp4AOjvAnDDtD9S8htspNyywA-ZPFapDMN9ai4vRJHF1uq0O2lOZBJtyaiEq12aWYSXwD8ZxCJOUHVUzcLI8OYOnyJEll0Rdi1ZNllGzd9DuOIlMTca_nms1M_WrNGjFX0j3D-cZulc8sfx9FSg_MQEmPxy3XgchRKJyYv84-3V_vskNgYCKiguhORcvsNOGT_15qldmgvS5On2Y-ZDuFUDDY5YplJvir_QMiWhQaFGaL3tkKY-rYE9HEiDh-BPSpPUx4exuK3iHgW4u71cYVflZ-HSptbu5pbNxdqkotniuHvphHkWSCZYIxte0m3DTvbRJaIWZ081S-2Av7m4P0j1eFTa61i9stlSzDZNoTmiroMgX1QoB5lXNdq7GYzPHJnw7XE0mcnXU0_suPpZnGgsFL3JmIOrfmcfeuTPUV69wzbP1LB4C-f6MZ-7saOjQrOHIZ95uiklh24CZTCp1PsO_TKh3ricjOH3d65Eq0juJmNo5npVjIfwXhbogngu2-UQ_vlUapJJh83Sat2wbXAY5VbkbXmR6p0qYCVB_TEBW2xUjcbhrE-a2ECNY6hp5dyVRSC8-9QeynEh4wSPFHhM6xGUJjbAKBLp_Nx1fJmGFO5ln69NJGuU2-T1ub2Xyzi54f6tQOvV2u1GXzdgXRzi400p9pG9CWK_iwMbWvhmtWJSVt-iKCofyqvhZsPzX3n5ZpPTHI4v79YOOlKjklUWHzivMNrJM1YxM1IpzUFTEFyC0XX4x0Ytvtmua69xYre8eaXNykKjh-ncxbHfEjiCVkoDU_Otgf204B1FiPxRuHj454s1MqlFLAeNFhffdwIu116-WIfyQWa2FaxU-xweDD4hm2TkXLoRDgFQylKAPEGSzIznNMLeyX2416VMBWqC0ZS-3aabLOBp5AsAHARAXjp24g5O60toAyWWDzMsyifYVoZntpZG8Fo51w0eaTSXQifKq4qxOl4Wy90pTKp5fDxwebugBziZXMEQbdo-v4T7JWL8-dzWbY6Si1MJIrh34s5v2TSWkFYkxF56vO36sJGl42o6IpH2hB-CLxRpoP-q7lJqpv2t63uK0oDPPV-Yq2p8nBRPzj7FcrUD-8yK6KPjr364z4sf5Ebg84DyUb3lDprJpv4LoW4xjQlJ8Fst1cFmGbh05KRFixP85llWjrEcZIyzE9xnUEw1h8AscuZ0f8XWC-MO2yjbQeaQmdT46lNXDImsT9ucmP8gJKR7vrmxqeNOUkshv86y0igPdQ6UDodOR0vF6wiC_31AnLPUKiuchOquMa7ghmqv8jLPPHd3RnWIL9cr_cQuqjg7wO-DRp3Mf8_C8SzDHjloQslwZqigBPuA94COjkZYP6NcC2sTOL8qZBGMCj24Si5A-0MliznQsuXExAOgKFtQ1ImxxI2JLdPM0c6XZEexbeyR5Y19nZ7fLh58EP8zPqdJj673MLu6z1Gl9nfBE2UvF2t_F2kgJc82f5o6KpWIodGO0gtJh1YUeToAQjjLSHq08ft8Uuf_xRkXaIm88_nZf1464jFQ9AlwwpVtq4RInf6LllMdq6x7WvfATEFg32oycltrqoqtXTgvWeME0bTmF-ULVQ6hzVMWz7aVtLkwyWBUYaeqzYXs20_AngTaiXFAlYrrRcDEFNNy3INjiudSuXwtrY4_OeZHTt1akWPHXHPoAq03gWgkc57C0rzd9m_TpWMqM8_Hm5Wn-I3iPEZVVQBJMrc-iqQP1XkaI51_ALJmfT4Rt71FDj-yLwnalW0lHbWbwQ1Kf_VLXVttDdgkgGhgg8RDwkfTmSGAqMqQEvsWQ_31Ct8TVhUdop7Y5WMuKpWFSfDLYaeeXlvVAUyWSHkFGgB_1IcSgJ4OpJMIGNQTiD2y-nU3gM87hsLlvuQY6Ul40yVwcSvx0Nmvdhh45la0FY06vpJM_6ggJn6eZrBMfbxhnGQ-FmPDVqena5TxFsjhfCYw-8aRzzjfFSqGMu241mdXuG2mEuXksADY5PPce_CLHvQSCoRfQ9GhVTZadSGufJ7Ig-PAGMjQv1AvT5UDmd6YqgZPQ8CJj_KPbYIhN-zif11qEoywiq7dzFK9N9hsZDWsN7lWpLKj1Myn_X036KFsZjFNjz0S7rYATBer2YfZDCZNh363MjFbT0bZelVob4MSZjqEdJH7sYae8bNbDuoDIh6VL-KhZCy3otmN4nR-PNGF2w06nOsvZEfbi81uxisJ3j_x6xSvMNnTs-lUeH-REOKnWUtiSsXguND3WKAvUx_nGlw2SMtiG2Z2TmNRizwgI_XMVLI1w8ReEcFUWbwyYgYqW2xAQ4Z6sM7Qu56YnN7vUvTQ2BEItqmWXwSjiav0aZkWXB56SwerIR-Kzvl2CNiUzgC77kvgy-9VakmjJ0pn7JSmbqt21D5vkkxVUFsc8gWRolm4Q0eyUC_wBQ_YKiQEK5q5W7iEN66SUZgWrIwEnYeVUC_fS3dxbp4DwMssVBspnyxx-WqMbAMOvGz9TGjqKUIZfSfTBSFSsLKxZaXr6ofXAAtv9XaNe0ZwBAQUGbsatVrMtFqeB46NOAKLY6HYLyiQYhi_wDRujxdE0gU7DFfZum508fHYKJo8g2SoPngX7ONtPtN-i5Hm5fsYFHIshwD4Ta62AfvzaBHYGuv4m3yMfv2Uk15IVONrhV3n8xKkC1w1wL3W424UQhf9AQ77QUVS-Q3kfuAKvh3ewQbuiEbb-4WCfnuO2JNuu8HDZPKSmQixVA07owvpYVA7APpz2ZN08HR8v-hrOWufUmzNGhhn1Vxjlu_fvNztZmjl2bw7iYy6iPD3Os1HLmWdda6hGcP8DEabZsFpLAr82PoG0Q8BX3T17eFHxLa9XZj8f2vDR5gAq5I7SyxdDZgmM6DbmReg7uysqk-bPBSF3qu-WEkpUF3HaXa9unU-qa4dbR8ZHlFCzJReCIzdVChCnBKaRvhAxm_mY6NKpPbHgRW5CYf6_Gk7QNGUqXPTFKWbN_x5VvOZAC3eosL1u7idXXRiJ8kl-4sVEWyjN0HnaUa6ahDpJB6NjxhYAQqcejmpvva48bTV8iATLdasanMlO7OANYFzS_QO2RxuYuaI42AN9QiqPKN8R-Adjx1vWttCCsWsfABHyYe0QuhVVtN4pYYrZWq_xP6m_qAxD9zOBw6S2oUJhjt6ve89adMOIMb8H1JuKrM5oPBDHIV0LPeqEC54aKum0YW8rM27WOH7taPH-R6L9nzs8jIZd8o8hpNlLDb8mSRe3Dhe-KK5yZUIYW36LM4DsLk_1-YRoI1exnadQs6iADX6Wc6t1rCcTBTaAV9mIwsvfzxh0vIX7CtM6tTwSW2QwQUAjbWXzJmOwZfoxb294vn1UCZ_Dz4mqTlBB4wkHtSOFmq_Ks1w9crowcpN3K7x0Vtc3N8hCAz2sWLpOeEBfEV3jaBPHCkEGr13OPH4G1rUICMXXTv5Mx54xDuo67APoP43t-wvKs5R2QVt9QO_zyiklkcwm65MembxoUwcj-JUgsO_gbowLTX-YWo13nBvbIMJpvHabvqpXw60cx9QUDnqmw_dH-52PqKajJA88kjYcAPHj0_ijng-COeg0N0xa1GhTYhjDYnDXIyJsv1YtHs-w6r49xbDvXygkVrYbZMseg1P7g8hMm1QkBTjU5AT5bFZRRsmMAIT8OsCHYl6k1673j83UboSOpGJKh9bg1DUnT6CzkeHJnRdYaZUhByXPlW1JjJXmhwcGzjODotacAfvHjVEGvsUVhXf1ywsEl5z1iS8vCOeRIbpwBjDg2USHp7OrM-k2XfJ4tBKh_p9qmjJ9bpEGM6lIQExVUaXN_3NDnlOnA3rNXBNt4MenqGYH-MG0-CvE7IbiJWScTOAzZhD5h13cnPW9bZc5H5KqSZ5BMq6Xy5IITb-yBqwyywz3F9t854XEcunEufyyV7qaqeH2aYpOFwsyfyEoVBKjMtv_B2qXyRWtoT8dWUTdM5VyLw-Vxh9L8GlthY5fseglymm3t6IA8CayTsPJ-a2B83Ph2Q8yT6JWQ67c1U-lGy8mao2fBn7K38cl607U0lz750h5HdLN1V2BWVcYqjck4_rZsAVPVFO7J2FIrXPtuCeLJEFcFm5FOE479G1l5GPXCfWDlkMZktN2XtqfRY--LNFHc02gAjqZtDC4zzA1GM-OY5XJU-57Pi8Zp4td2T_KH82PGriujJ_tlyx0gfuvKirsgqzaENcGQ2Z4tQlyXajskcXKjIoJtUnquEi9ywxfN1-rBpPZz3U8sdULJaFijY--WaLMCUpAYPTFhowoZlt3u8qPOvvL6l1RiscTkTH6LZitmnpalYsdy2VWYxFuuiH-5C1wYWHSIlu5Nrea22elanfp8gHCnVKm8-nDjCCSjrxGxAeZ1pifzCsGbBXzhFyQAGeJI7mu-UQa9HM5DUsXPCA4ylUUFGOFnOHHJzOSdfAJ5iVyOZLd7SyB-XpLt2RSKXiTRFIQL_haMJm61AvrXGWurId-rcaHPtAVmk3WjHrdPv5e9u3admtDQtFRXYWPUxnBOXJ5byEsRXI7bf3eFbSue7PWf1QxUJIPpodCi1MC0i1zK2LhhBGRBDnmBthOpsmVjAboFdkfamM7MUw13HBjBXOyIHlM2vhmkVh89664tsLAbjObFM6Kp4ygSt7epNcv3FtVvxJss1s3CbK_voZvSKNT63NJEphVxbxAWuQv1nRXX8lSqS4xO7bm-lYS00RGFqyHZkprmj4wjV3aBls6NEyFNnggyJqO-wa_RvdFPsvvQfwX8gdjDHRWSZ8pMX7EqhDOf3jAKIPsoAo5GJcjmgppS3Nzloc5MIiPOoE3KnbEi91ZIrjMcJML1gKGY-mUf8Lq67vNU4V32J1jOY_SXVnInYK9r8ha3No6XqBQz4xrQa5J5GBlfg6UmLAocq6tp1_hhmSaNOR2D7FKaYVvbUAnC1zkCJVpEJS60phnV6wQFEBuL3r8Gnp6-7Jl7odtG6EvTRLaTVqdCyw_9cRH8M1xaKmJsIv6lZ2HRX3HexXzXFp7PXkhEOZBwcTJl8voB92SHiEMRoZzhrrPyAsl8Tv1Uyy-fvk-Kq1wbvLupKOSrCyYVdQspHspJtM4zVfZgQwu_24sxIdt76lG17y6SFSfmZEBqV8yhjhoeMJqDvlG-W8wp596foDMQG_rErAUWTNI1a6XYsT3ap984ztKN9o1sKCpRrEo1UASccPmpYMiMZ_DX6j3N_WJQVP5Nwg4OPKvR8nfFsrW8k2t4ZdJwnUa0PkVXfsT1M17BGW3dvFX7Sjd4Jah8dYX0s3ngv9IUPLWflAi9QAwqvlC3bKtDiNZgNekt5QExdKbNWjoRz_Lsmdj7CKojII7jr2fyz_RPcpMQcljpv2CyAB6aSD89jh6Ca3PqxkvjLUbsZK706nfRS21WUbDTztxEAK-Fh9PsQtdNSFW22-2Em3FKzaq6gPenVlkFEA5Dr0MolU9b7uk5mByDSlGX3EaTSG0sKkphGNTSLuMxGLqIHKcNHW7lGpi0dzjmC5W-mblY9rV2j5P7QLGPs4pTldFeUeazGDp25fowZQRKy91ALcgvHKTec249LPvKItnpihEXWb-l4AIxprrUAbGS7j6GXTiV8gRq57tGyFuhVg2Dbr2CM2UWpK8dlVIDxpA8WvSyuf-g3O8xinin-ublCrkt_m3lwDufdVuHLxVo9tS9p_Mn84MUqeHEN62le5ZQZTmH6t1VuXH6poBBNYZUjC0I6MKdnttP2MchHCUiw46wPvtYfTC6NQ5nHjST0ZorU2JasL88b3TGSOspyOyYLim933fM_YIbMEzkHLu-5Gcv2E-5s5YuGMRqtlC02eaQMVMRUkS2R8mSCPEoU4f0Wu6U1ZY9UXxxT2_4cQzJdyvAPBOXTEOBtruXoESLmowdH6nj0q4dXPett8yiV06wQmaKYBYKiFlB_2IKPvRyLdUgbi2Ieo05fuBqbxv3pkY-K1tpSIA4e4zXdKXlBMg2dac9uxx_SImRBXGrJnJVZX0c5yS906l4URpLG73Rke245e4W36JO2_EzakwXLymo51EniuzkGIWD9hEigok791Zv6K3SG7f4inykiHkxG5x7N9-WQplQo_FlKFlskldfR0QE2JfQm2CebBpSQ85khRWVYbJgRWO2GhwyXhWc-EF0U6XJDzNJVszp24c4kyKeK4v_uK_VrF0SAJdayhDTg6uDXkcljGRb472bzrSZqo_er8erTxtCPQ21x46ebQE-VuV2qbApsfZUmbnzdy11L5f97R60XPioMkgC5JUFERa1X9ketlBWkTdACmLOKl2MlKeyw56YH0t5RTwHugvFi3SSe8yBq0mDzGAVtwOJ-10D69U8MpGwq931kI_l-TsOBWgqs2YmSIJszEVbDDBgYICNNQBz6aq2HKUaBtrRyEOXqCu1IBpEk3JT2eNgqWmEa-qDUlzBizUowCMeGVqgAozGSpaw6zjnuqACUeZnxCHNwDeXTJiYoBLN2CkhSf58SoL09Tf2lBUWoWiqNQmmgW11meeTO9DdmEwbVVPfOAw7yAHdRhxyHBs94HF3MvA7cmlfsxGdQXl2OlPqFI5npYIaVDGCgzpjGBYvWbNXVHUbh_jd2tARpUPFZZN_bl8N_e0sJ1CrzkHdOxSQinXzm3H42fvSqoqwB1lik568IpkZgM9SKrf3LJoMm_g_WB25yIJ6zssfyBoe8NQ3_jVm4cOUN3LijQ6LzzbkAmdwBw0ZfWDt47gb6wOiS0jvWSeeC9Tm2INcs9evKVeWuCpUfyjftSD4ob8V-0niywjIdS-NMhsQ1Po3frSHe7IFvR1DwE4X1XELqHV6o0eRjYT2XPBd0LxfskHgjXeaUN3VrYqgulp43LciXIZVTlmVu4wObPQkvUWLCjWTFvjVkhFZ7WqSLMrMo0s-BTHFSryDiZdKWD2OqJPToR_c5N6hTr89D9MmDoptTyLSepqBehviw3MCyULxvxYp3jr2xJhQzjC8Ddlrjb_eue9S1oE3F36X_NBqHIvvT6uX9DrEAezxTb_pee67EE38h5kpVrqFBUuEDPvKA7y38ZFIj93ukp5NzqnCsh68jXuJaFICFHSQUeOFGFEtDYZmYDLQQwrkrj2k36x7PI3gVxVdpO-MvTDOrdGzKwxzIFnPO6d7khLQhdPkJmdE34dsjjd8pSFseyd5P3VMmonXcmapPKYx3qe2SIaW-giNSYNE9aI8fFUnxpntU2Y97gvfOoB0S30FSMYfu5pRGUv3tNSrI_IY9qrrcm8JvI-n5DV5LLChhI8ZgGywPFhxbPqpW7xCuhp1DAwMdKoEOXyptZJx58YGp_Ot2iWHPtJqKVnMDCjnYMrmcO42ddy0rSFuWWcfgKB-fmC6TfErFDLq5l2BJLzIs1TtQ03NL7rMnvMGPoOkVwJ36WQS2rQndfNZsN9PpM3NRMse5xzTiyAkNis7Y-w=="
+        },
+        {
+          "arguments": "{\"path\":\"pyproject.toml\"}",
+          "call_id": "call_f96aefc18ac04f5f97a2d6e5fbc7381d",
+          "name": "read_file",
+          "type": "function_call",
+          "id": "fc_03247638ef9b216e016b181421eb9087d2bcef4b1accebd098",
+          "status": "completed"
+        }
+      ],
+      "parallel_tool_calls": true,
+      "temperature": 1.0,
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "name": "list_files",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "List files in this repository export."
+        },
+        {
+          "name": "read_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Read a UTF-8 repository file."
+        },
+        {
+          "name": "replace_text",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "new": {
+                "type": "string"
+              },
+              "old": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "old",
+              "new"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Replace one exact text occurrence in an existing Python file, preserving encoding and line endings."
+        },
+        {
+          "name": "write_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Create a new Python test file. Existing tests cannot be overwritten."
+        },
+        {
+          "name": "run_tests",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Run the offline unittest suite with the installed project dependencies."
+        }
+      ],
+      "top_p": 1.0,
+      "background": false,
+      "completed_at": 1796740130.0,
+      "image": {
+        "context_compression": "disabled"
+      },
+      "input_transformations": [],
+      "max_output_tokens": 5000,
+      "prompt_cache_retention": "24h",
+      "reasoning": {
+        "context": "all_turns",
+        "effort": "medium",
+        "mode": "standard"
+      },
+      "service_tier": "default",
+      "status": "completed",
+      "text": {
+        "format": {
+          "type": "text"
+        },
+        "verbosity": "medium"
+      },
+      "tool_usage": {
+        "image_gen": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          },
+          "output_tokens": 0,
+          "total_tokens": 0,
+          "output_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          }
+        },
+        "web_search": {
+          "num_requests": 0
+        }
+      },
+      "top_logprobs": 0,
+      "truncation": "disabled",
+      "usage": {
+        "input_tokens": 19520,
+        "input_tokens_details": {
+          "cache_write_tokens": 11114,
+          "cached_tokens": 8403,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 11114
+          }
+        },
+        "output_tokens": 445,
+        "output_tokens_details": {
+          "reasoning_tokens": 422
+        },
+        "total_tokens": 19965
+      },
+      "billing": {
+        "payer": "developer"
+      },
+      "frequency_penalty": 0.0,
+      "presence_penalty": 0.0,
+      "store": false
+    },
+    {
+      "id": "resp_03247638ef9b216e016b181422741c87d2931561e431f3fe75",
+      "access_programs": {
+        "cyber": "standard"
+      },
+      "created_at": 1796740130.0,
+      "metadata": {},
+      "model": "gpt-6.2-sol",
+      "object": "response",
+      "output": [
+        {
+          "id": "rs_03247638ef9b216e016b181426232087d295c3266be6ea6cae",
+          "summary": [],
+          "type": "reasoning",
+          "content": [],
+          "encrypted_content": "gAAAAABrGBQm8Vr-OoGEykhtJC7odqHT4Eq6bJ0WJEOdncfgp-Ahjm1oDapJpec9ZiKZZKjAgrEPHLpFLo_Xl2o42399ybZVtJUewC1uWIGwWtSmimRlGw3rEiR3Fw67KNsaHW9-Iytu252bHf5EaFzVqx0xiKI6pAQln0YvAu_SL0-Iwc1QvbpX14kHH12uJCwxjI9bDmK294MXfSXKAJnHT6MUjXpL5W5Jw-8PcUMVba9El4_ee8Ga_hwmu6ejeehpR37OVysEjGnm20zonXs6bF60eU6THiic06DlyTYTsJBfQSOJkXcWplTUnPdZeKrbXaWsTlOkyTiJT-UQgRIeJHLkUSrSvPb33XAVgwE8Enr0c6QMCjSuK-x3A40RBJ9W_k0a0OPIgI8jyb_xuQxAfrKW0oG5VTemvOH2kBCCtBuYimMIiBAUltm9UyVoVsuAyLb-X5lgKygsZesY94nVysfQAVQtbGQfl1FY4hn53qRpLQ0Oy9_s1F7TiGbXSp5LPUfB0pzc30W_0AVlT1L5R9IMu9QtUmKGQHJhtJXigs_4HjaWyMgpbnLsLWUVKScxu4pfCJaD_KaaCeVCE5L3qD-cD8aaNG318FhQZPLHaqyrlMDRrfDoOZ7c_gQhGOWKJ6V49Cuh4a5Tx6AgDZcZAASSwF2aHGf5NaVW5WHkM-eluVyIhk5g25cDcEloZhqCSMWUAzd5oZsGTaTxHcYdv0zzby8qRFCC104iJo4mzNGFkvVQw3XeShGyc0p2UUavk0LvubE2PynVI-yJJ2-94frGRwYlouMPs_frvKtIaANWpCq6cpP-lKQbu5KGhb58atD8pVnFwR7W03jD77r-j3Sn1Fir-g9NZkRFyYQIGyzsim8aXvjuWwCalkBRwqcTFHv4vNQ96EVtrSPigzQJcQwP08kbjeHTP9D8FuNclIBS64VMp0nK4NAaFSfwvgzh_uEZscpg-K5A-Ndnk0c2EsF8PDRIwNeU94oovNZhK9XeIwn_QCE4IGVTUQA7Z56bU5DJfB5gochYjrtoIDJ_hvT5lS8zt1Ww0xDceDRPHyEtMALj4LHs9VXYgM3NWUg0jpJ-HVcaNbRWSn9vERYhUKEu1WhAQ71wOGIoc6HhZXIMMCB_yc3Tkdgm-pOVCM8dQQTUW8KMQTHOVPRsTr-Mu5roig2xCwrakeXGMomjp0y2f7lLBz7RSb3cV_wI0wX1pnJBMeVkCraT8oQJgnhBBSrHkhkkdpwWLiBlFk4YDhXzKsME0zajKLvV2PTYTyfhygfR8Jg0nBCFY3H5ZGBBNXUOikYDoWG66lGMfsfUCjpgP6umeV0U8zR85NF3qEbJIAVakbYcr-zvdDORCHFqz79fdDZSwWefcQ1miz0cd7e6hApcrGC6b0kLUchpO-mQW5kfGpO0ep7-Ws5ICr6KoBdVTR7WyuEJsfStshmlHE4A372txOmxpgT4c1mI3ZxF2dwKd90PDBDhmcJkLODjjVD1auRwUPZw4SQvRtavI3v1wnTv7XkB8D7PXN7An2Y6xQ7vIBv5UZXtE6e8LI5wfAhf3RkJ4UE8nIBwS5ME2JU5JcL2rB6G-GLHMsGF2afyd_Cjrvn8IcYu1mUkwMRDE3UW5xMC_sLsOl7RMZpfIi16EKzJGVNpGsBBFevLZOf8BPFiFLSGVSSXqF26eDgPHiRCeVYOKMsQ6bJW_tEP4RMUOJ_KqzbZGZrthf1hgHu46iLYvfgEvzmNvazdVEr7pLlZ9rWfkzEeFO5S6kPp2KZRaEp4YXsO0qVqNTa6wCbHu46MD476bOi8lLJvcvJPDJX15jhurAj60w4fjvXL7juG6PX2sxNyj1cuVwcUZCOw3-rzoVp6YIhteu_VYQxwLPFOVi0FyNJbrmJUimUwFB8zTfV5qD0uv0nvY2dzpWOi2WpDy3aDS4eK9M-S9YA-AiaNdCQHZnPCd-_F1R2os6o3c2V5gTIxSxG_Ki0Hk_rhDXfRPU0vM23v2Afbf_Z-tIacmEsLMsVTLyVNB_lI61zCY2nYqrW-mawKUn2rWhGqdCD4TsSSnM-hN-QQLjuuYNy9fwUk5KY9mHd9yI55FVXoSlWd3ir4TvNd_vZewP6FHs5WvZIq9xAv3QoLkVepF6JbnTJ_Zc9JUtGHapogma680T1R0q9AhHa3PtHNOcEBUGIcSIRoHi8xu8WHVPOmf-efuowbmhF6EbC9D6LLbNJDvxhoYzSYrmHrbbyeG0riVr07XQ4caRmb2ymhvPfOFEu7_ZYaHaOPRchqz_VlLxkiM9Gj99ZsYcwrHozRXV7_iMvMyqtaZ8GOFkMtaWR-IaDooffjyxTEjsICWIZdRFNF_S4zQtTsaqnOFiKsiMwByh5Z1e9mw7d5qAz1ZhEUc9-2w4XUROSM-IiXFnOzHBcGE0AKNFW8zLzn7xRPjLlxx7N8t38p3nIDSBfEjrPUY5E46OhHsYQILtNWqtjQ_zkoWNh7LYtHIVqvzhyRLAYs9zlsbRLbO1XtTNiLIMqt1RZVD-iMc3vkZodLRvISRGjn5Jj31VGe7eJCoDmk7UjKL3qkS8t9A5DdCMP9oZks4a84lItJJGy-SFwnEpO4DJj7BqoZlE3q951GTBuU94qtP6Oo8uEbLd6fO7EJXQXEGj3mOHTRTFxRo-uE3IUA9GIHD-rWs_2jACXPVoRy_6kl0xo6ShUp87Sw-Ld25iOY7Adz6erholCaOvxfOIulA_h4_x582nA1ptKb2LmQ-eDlQOWrfYaBwlkflmWI9cSHh8UH8-MCDoE6cqWyHrz70vMsGtUezTsnKDGKnFgl-Q8y_SIiucceoRJJJfy4-fKDq91YfdvPO4DUcMOeb8Fwy9la6ORp6Fm-poGFK-kGtFKircM2_0F8qJ1aXfMKYgSiSXybsUCYfF9HUoih5vN3nMlRIcA7dyf3vQvybtgr5_1NpE1Gh1zftE7UUZq81lZzM8ltc1cXjde9jnpU2y2yeOG1xjPz8ca4IVSD2dAaG65Mk_NHOQ3SKwl75TY8e2hx1iiDt2eTzN5e_IPPoqDbZNprScB9JmpYViIFigETQHZ1G5iuF6cxxForw6sg5pop5EJaE6zRZp6k3nMrIIgYDflh6nDSuZL-aJ_ER3SfgTvcJS3fgkrQSLzi7UBBOQ_sW3I5n_U_78tERyrILQiuWZXHrCxu3vf9SaN0tIa2ni49i27Vava30czEr2zB6vTFsxvUDPtEeJx2gD_52_Gc-LPt9tMm-qaZpA-0iZHkFVKaBHptCVM5e3VfQQ-33tNkh4c4UOU2UC0M-0BFe4qeZxNw25AOar3R8uy2rN_lzv5EYi-uxxFyZNQ7pJPfQdTZZElhOiUacDeGvKkOD4QAuqflUFG7Id74GP_1dG5G1fFCRJbbUTv-vQxKyIfLj4UT1V7aoo4M0QSAbwgtgoNfpJahMUALLP3lZp2ANI6G1qpH1sv0Uf7glN_6nR6KQh5i5JAUu7EzN-joS-YOO7T830m1lG-fRx21dLiyBWdX8ZkN92TcqQtPFHRE5uKCTEa-McepHn909LvPXbczQZ5gIz4p74lLkZSQCeYeZgETEH4_e7ZQmuyEMsPwIqyvLZ1oxi5Ykx36xdJCRkyJvplKIZ5RLvcYQf4o2SQLHmthAo9TDdj07n9q4PzuHSAfpSwnn2T-6YURhti8sxZxjvbwxBUvRJVA1ndMhCJXSHozwDvbNbW69zmtkwtRAlEC93rvYfsuPNqz1nsOHa5VQqPIRwcu2VcvNfyxWuuhZqJD-HANLsgoQzM5lFiAyaXfNMVniZnF2BjJoFMEI28yEJWV5ZUFMATxEfsdWfe73aSCvEQueoIsD2_KzpqOY-AnCkC5BnvOuRcxeW3sofQTLHBkJhP5LM-Qk0-Pdf7cIbssSZ1vrtY4U3I_qTA5CsyDPMNbPRwjj1lTds_taCjV6bUzh72JXy8h3ETcNLe89D_BxJ9DJgxbL9DkngmZt9XzzAKiDQMM7JNQra7Ym-CI9VkRqFgPsRk9-bYHyWWZorub6EwwTDK5MuQxVXtLPSgzGygA56A9_sRvyMMmotjIsT6HeWYnmljylgPfD14MxDBswXZkVPQYZqGghrWM7XVhe0cvqK51-uEtFdDMMjUJGl5Axt0aAt0wSmVU-YGsQHbEVTDBfDuNTDSyp6bYpmfndifBIDTPgs_Eaki9bA681B2pJwPjsV_v9M-3cuUUiNzRce0iIiNDmf7kHN5dTbjJowRJQ9oJ71PlNtm3orXoxkcY0NxIMyZhd5U9u5_tD742csQBc-4vlSRh3FEI8rja8ndgc3mfse6ryLp7EWfsEglAoGeAGtR6Olf9k-q1e4FRAtgURTTvGV0Qc4Hdaiq-g_V4q4GrRYojSz_t-4EPoDPTcgL-W5DeiJr0SdQUz4a_jZt_qiInsMs7js3fV_fQHBe3aKnstsWwtRgdeWWuSaBmK_L9t5HVHjP35Jt67pxTYNK6cgHHpynk2lHMOSroUpw2Ucv7fPz6Ca9IjHbqaoZSnv4-IcSrhsrlijUq6jao1aovx2ih7xTUVXUp5__qFe3SCzM7oawKnA=="
+        },
+        {
+          "arguments": "{\"path\":\"openai_config.py\",\"old\":\"            yaml.YAMLError: YAML parsing error.\\n\",\"new\":\"            yaml.YAMLError: YAML syntax or configuration validation error.\\n\"}",
+          "call_id": "call_22368726de2f43b69c29ac2fe28afba7",
+          "name": "replace_text",
+          "type": "function_call",
+          "id": "fc_03247638ef9b216e016b181426636c87d2a7c2dc97c1107e87",
+          "status": "completed"
+        }
+      ],
+      "parallel_tool_calls": true,
+      "temperature": 1.0,
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "name": "list_files",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "List files in this repository export."
+        },
+        {
+          "name": "read_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Read a UTF-8 repository file."
+        },
+        {
+          "name": "replace_text",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "new": {
+                "type": "string"
+              },
+              "old": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "old",
+              "new"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Replace one exact text occurrence in an existing Python file, preserving encoding and line endings."
+        },
+        {
+          "name": "write_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Create a new Python test file. Existing tests cannot be overwritten."
+        },
+        {
+          "name": "run_tests",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Run the offline unittest suite with the installed project dependencies."
+        }
+      ],
+      "top_p": 1.0,
+      "background": false,
+      "completed_at": 1796740135.0,
+      "image": {
+        "context_compression": "disabled"
+      },
+      "input_transformations": [],
+      "max_output_tokens": 5000,
+      "prompt_cache_retention": "24h",
+      "reasoning": {
+        "context": "all_turns",
+        "effort": "medium",
+        "mode": "standard"
+      },
+      "service_tier": "default",
+      "status": "completed",
+      "text": {
+        "format": {
+          "type": "text"
+        },
+        "verbosity": "medium"
+      },
+      "tool_usage": {
+        "image_gen": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          },
+          "output_tokens": 0,
+          "total_tokens": 0,
+          "output_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          }
+        },
+        "web_search": {
+          "num_requests": 0
+        }
+      },
+      "top_logprobs": 0,
+      "truncation": "disabled",
+      "usage": {
+        "input_tokens": 20040,
+        "input_tokens_details": {
+          "cache_write_tokens": 520,
+          "cached_tokens": 19517,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 520
+          }
+        },
+        "output_tokens": 145,
+        "output_tokens_details": {
+          "reasoning_tokens": 91
+        },
+        "total_tokens": 20185
+      },
+      "billing": {
+        "payer": "developer"
+      },
+      "frequency_penalty": 0.0,
+      "presence_penalty": 0.0,
+      "store": false
+    },
+    {
+      "id": "resp_03247638ef9b216e016b1814275bfc87d2980f7f42103d5cb9",
+      "access_programs": {
+        "cyber": "standard"
+      },
+      "created_at": 1796740135.0,
+      "metadata": {},
+      "model": "gpt-6.2-sol",
+      "object": "response",
+      "output": [
+        {
+          "arguments": "{\"path\":\"openai_config.py\",\"old\":\"                data = yaml.safe_load(f) or {}\\n        except yaml.YAMLError as e:\\n            raise yaml.YAMLError(f\\\"YAML parsing error: {path}: {e}\\\") from e\\n\\n        # API key\",\"new\":\"                data = yaml.safe_load(f)\\n        except yaml.YAMLError as e:\\n            raise yaml.YAMLError(f\\\"YAML parsing error: {path}: {e}\\\") from e\\n\\n        if data is None:\\n            data = {}\\n        elif not isinstance(data, dict):\\n            raise yaml.YAMLError(f\\\"{path}: configuration root must be a mapping or null\\\")\\n\\n        # API key\"}",
+          "call_id": "call_5af53a2784c54323a9c62ca81e04ebf2",
+          "name": "replace_text",
+          "type": "function_call",
+          "id": "fc_03247638ef9b216e016b181428851087d2a2412a89041c1c15",
+          "status": "completed"
+        }
+      ],
+      "parallel_tool_calls": true,
+      "temperature": 1.0,
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "name": "list_files",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "List files in this repository export."
+        },
+        {
+          "name": "read_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Read a UTF-8 repository file."
+        },
+        {
+          "name": "replace_text",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "new": {
+                "type": "string"
+              },
+              "old": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "old",
+              "new"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Replace one exact text occurrence in an existing Python file, preserving encoding and line endings."
+        },
+        {
+          "name": "write_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Create a new Python test file. Existing tests cannot be overwritten."
+        },
+        {
+          "name": "run_tests",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Run the offline unittest suite with the installed project dependencies."
+        }
+      ],
+      "top_p": 1.0,
+      "background": false,
+      "completed_at": 1796740139.0,
+      "image": {
+        "context_compression": "disabled"
+      },
+      "input_transformations": [],
+      "max_output_tokens": 5000,
+      "prompt_cache_retention": "24h",
+      "reasoning": {
+        "context": "all_turns",
+        "effort": "medium",
+        "mode": "standard"
+      },
+      "service_tier": "default",
+      "status": "completed",
+      "text": {
+        "format": {
+          "type": "text"
+        },
+        "verbosity": "medium"
+      },
+      "tool_usage": {
+        "image_gen": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          },
+          "output_tokens": 0,
+          "total_tokens": 0,
+          "output_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          }
+        },
+        "web_search": {
+          "num_requests": 0
+        }
+      },
+      "top_logprobs": 0,
+      "truncation": "disabled",
+      "usage": {
+        "input_tokens": 20199,
+        "input_tokens_details": {
+          "cache_write_tokens": 159,
+          "cached_tokens": 20037,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 159
+          }
+        },
+        "output_tokens": 168,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 20367
+      },
+      "billing": {
+        "payer": "developer"
+      },
+      "frequency_penalty": 0.0,
+      "presence_penalty": 0.0,
+      "store": false
+    },
+    {
+      "id": "resp_03247638ef9b216e016b18142bada887d28785ff776491cd52",
+      "access_programs": {
+        "cyber": "standard"
+      },
+      "created_at": 1796740139.0,
+      "metadata": {},
+      "model": "gpt-6.2-sol",
+      "object": "response",
+      "output": [
+        {
+          "arguments": "{\"path\":\"openai_config.py\",\"old\":\"        if web_search_data and isinstance(web_search_data, dict):\\n            web_search_config = WebSearchConfig(\\n                tool_choice=web_search_data.get(\\\"tool_choice\\\", \\\"auto\\\"),\\n                search_context_size=web_search_data.get(\\n                    \\\"search_context_size\\\", \\\"medium\\\"\\n                ),\\n                user_location=web_search_data.get(\\\"user_location\\\"),\\n                model=web_search_data.get(\\\"model\\\", \\\"gpt-6.2-astra\\\"),\\n            )\",\"new\":\"        if web_search_data is not None and not isinstance(web_search_data, dict):\\n            raise yaml.YAMLError(f\\\"{path}: web_search must be a mapping or null\\\")\\n        if web_search_data:\\n            tool_choice = web_search_data.get(\\\"tool_choice\\\", \\\"auto\\\")\\n            if tool_choice not in (\\\"auto\\\", \\\"required\\\", \\\"none\\\"):\\n                raise yaml.YAMLError(f\\\"{path}: web_search.tool_choice must be auto, required, or none\\\")\\n            search_context_size = web_search_data.get(\\\"search_context_size\\\", \\\"medium\\\")\\n            if search_context_size not in (\\\"low\\\", \\\"medium\\\", \\\"high\\\"):\\n                raise yaml.YAMLError(f\\\"{path}: web_search.search_context_size must be low, medium, or high\\\")\\n            user_location = web_search_data.get(\\\"user_location\\\")\\n            if user_location is not None and not isinstance(user_location, dict):\\n                raise yaml.YAMLError(f\\\"{path}: web_search.user_location must be a mapping or null\\\")\\n            model = web_search_data.get(\\\"model\\\", \\\"gpt-6.2-astra\\\")\\n            if model is not None and not isinstance(model, str):\\n                raise yaml.YAMLError(f\\\"{path}: web_search.model must be a string or null\\\")\\n            web_search_config = WebSearchConfig(\\n                tool_choice=tool_choice,\\n                search_context_size=search_context_size,\\n                user_location=user_location,\\n                model=model,\\n            )\"}",
+          "call_id": "call_bac52899b09f49d19013c545cebeddfc",
+          "name": "replace_text",
+          "type": "function_call",
+          "id": "fc_03247638ef9b216e016b18142cd39887d2929ff6b6590bc541",
+          "status": "completed"
+        }
+      ],
+      "parallel_tool_calls": true,
+      "temperature": 1.0,
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "name": "list_files",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "List files in this repository export."
+        },
+        {
+          "name": "read_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Read a UTF-8 repository file."
+        },
+        {
+          "name": "replace_text",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "new": {
+                "type": "string"
+              },
+              "old": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "old",
+              "new"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Replace one exact text occurrence in an existing Python file, preserving encoding and line endings."
+        },
+        {
+          "name": "write_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Create a new Python test file. Existing tests cannot be overwritten."
+        },
+        {
+          "name": "run_tests",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Run the offline unittest suite with the installed project dependencies."
+        }
+      ],
+      "top_p": 1.0,
+      "background": false,
+      "completed_at": 1796740148.0,
+      "image": {
+        "context_compression": "disabled"
+      },
+      "input_transformations": [],
+      "max_output_tokens": 5000,
+      "prompt_cache_retention": "24h",
+      "reasoning": {
+        "context": "all_turns",
+        "effort": "medium",
+        "mode": "standard"
+      },
+      "service_tier": "default",
+      "status": "completed",
+      "text": {
+        "format": {
+          "type": "text"
+        },
+        "verbosity": "medium"
+      },
+      "tool_usage": {
+        "image_gen": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          },
+          "output_tokens": 0,
+          "total_tokens": 0,
+          "output_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          }
+        },
+        "web_search": {
+          "num_requests": 0
+        }
+      },
+      "top_logprobs": 0,
+      "truncation": "disabled",
+      "usage": {
+        "input_tokens": 20381,
+        "input_tokens_details": {
+          "cache_write_tokens": 182,
+          "cached_tokens": 20196,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 182
+          }
+        },
+        "output_tokens": 466,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 20847
+      },
+      "billing": {
+        "payer": "developer"
+      },
+      "frequency_penalty": 0.0,
+      "presence_penalty": 0.0,
+      "store": false
+    },
+    {
+      "id": "resp_03247638ef9b216e016b181434996487d29da5ddb0dba89b54",
+      "access_programs": {
+        "cyber": "standard"
+      },
+      "created_at": 1796740148.0,
+      "metadata": {},
+      "model": "gpt-6.2-sol",
+      "object": "response",
+      "output": [
+        {
+          "id": "rs_03247638ef9b216e016b18143d76dc87d2979e67a9761d9172",
+          "summary": [],
+          "type": "reasoning",
+          "content": [],
+          "encrypted_content": "gAAAAABrGBQ9VzEesLw5dKzGPD6Ju9zDmDD5eqdAKnZNMUFGh9beUzMnbZ0sBsoGp-XAbFUJc8YhSefbEBt7p_xczEdAUEzJXtrLm4KjZz6M01w1wBe9P-0qphR1jgc3A7dqht2B0WkuvRE6-xzYYL6lN-wn7fuNtk1pHWlWgGIfbivbJxMg-1BobKpnX0SVVva51bmu3jzhU0rHTfu5sRSVwRx3rZX9F7PPzW_uRMMOhdKsX8BuW6Mq4XLDo4Di-XTkZcNuGn3bws-3UhMFjD5FSdhTHNuuLHQrJiX-x5dtxvSwrhOpQ0S4Rn_1uJEO0IzVkH_TmiUS_PswE72zdhB0ib11K-4vC-YYwjIOJsqh9FNuTCQP3dyiz9ssNibDF42GSRXqWkWrlibQnjKwnLIFhaDN_2-law3sURWN0GncrlWnmwXEoyEvY0-uh2ui6LA6YRoVXm5mOs2BMPd55gTbWzQaBIKNCFRH4Ct3ExhOO0jD2C-RYdcs0jz3jKHlx4nluREw56Gnl_HHBZV6Lxt6VwHBGC1ZegDklDDpvwY7fgsyGree67sJQbrK9kgZRX0T-fRmjrs6ufNfThhk6bJw-dPY7s0TLuTbUBJTyLbUxmIkHzaGaFwAEsQ91ok442PgXgpr2a8_yx_db1PcI1skPt8bXYVAdVIGXO-CiV9I7mVVQZfTIIVebIiHl7aewWinyZ2BPshFrLTSOOZvBjmq3U6RqbjckrPLEnh94UCmwjzkyfmMWkDgd5Lwzsh5k4YAK3964nBtMci3X9qK9hcFrfCNYW4HJjDPppH8qk03iok84mN4k338Rrv4QQkbc11Ye9eROntnxeuhOWxCIgEElTsoWlAz_pDEwjBP6G1FbYns0slEL_3duluhckfdpivrF2HeXJSnCAOcQo26yeONy8_56si1jno6zH8XoBaYBhy8XfvyDrTt5rxnEXGJLGiw2fS-FG-W-ahZgnLXvuxfmfUCULwqXK6Ap0gMRVZRhS_vNZhZ1_JGDkKWOUEhzP6EOn2OM0Kt2mBn9fxkfQVraj5hdAcu1h4X3z4YxhMh7hTcjLE9HCwKxQrAEy2yrhjMnTLvfxIYPIiypnnXrmc3ZhWZxezifUi8CSH0N-UW13vNoINAFDp3y2C9zVT5nh6SwHpPFaK1W3ADoNuC6pEc4J_4uh20LUy18jNARk52WqZfK1jm-0dWlo6Uzi74uJnY-VVHTh8FfXExtwj-tCIc59ry8cs-Rq29UL0eUOmpQQQHEwCpNM2r7XKMyhEg9NV-aePSE5wldYVhvmHXbZMHjDy-cRON5WiTtn_VmpTVqcTBfNKcATBGEgOEmIR_9ENieu918uiQMzcSSr7-urJzyBdtFDTALeSSysCo-JVFuIUbt0YoxpOSN9CMINZRR46xM15RyMKfibhkyEzWeeJYzfXpixsMVh5e25Y0i44jlK3-t3fZD5mJv1J2iWw_NtWuxwLoS3k3AqUVnAgB4Mgv3TUQ9UNlhEtdfciOuYSs0utnCURsciJVF3lWCyqXT13n4c_WEIq0Y9hKFC5toPt65-s3w4as-86VaL0Bjc9aUV30_7ied47qKAn51zEnzM-w91jdLhpRCMrjK7Bgd_pU0aVPjNt7yyAJb6BpKriVUvlK3qX5sEqK3hr1r1pqvmnp4WszD2naFLe6S7xER9_p5qeTfw2v-9QuFjvg5gQBG5CxLXOYs91gWQorX8hyjQtxmO4tNfMLV-kxe4YIEQ7BNg3yB7HOqgEnWinnMH6sQReIerL58t4q90muKgZcGEaT1VQRnxUQA8qB75C_QyEkMB-ULM9cb1Acfuf3OwMb2cuMkPuNXwtlc8fiXwm-PKXYFn1fUQVeowtUzNjXG42fC6C8KtuxnR1KwkREqL-DKwM2PI296R-HbXiD0kGS6xoysX2C4t_Q3fVGGlSk8vMGMl0-ryEAhI0pPsGXRZ9YYoSd6HZ2nhJT5_Zhi-ASsOKY4fY54atok9_cxz0n3o52us1pny7sVDd084BaxmYaqxgFbANQaz-bmaq9QWXsMhi_TFGOUu8HWYRMqBiVGK-bIIj5z5OchEWFHnpD62oPj4bhSwLiigMGUsSk1eSgJmPZM9lthJbfSOIUpdhqJxZQxG0hqVsMZKbt4DeOaC6EN3Sc38zvHI_aL-tpHiZmapg6jesEAoDH1gOPNagCLRfELM6I4o1yJoWOOpt7E2qqxEz7pIi_66-4pT3MyLo_U0351rdI68bXUlxzWPr97RkrIskrcHzmhznokx_Dq8dWcT1b7B1t9t0e2JgNm4GHkmuVDNslAuA5NhlVU691CAR8Vke7nQg2UdgBOfR6_FYi0MX_BTcwsM3vbpU1ZE1RHu93xSdm_ll8H31fODGIdhW-hkzeXAHFL5jLC3pmzpvY80oKgxx8UhTMd8a_LcQbr_4Mzl2XZQ7UPWuWDSH8tnd_IERfBH1N0pMirABJxvoDfSOsuJalj8UOu4o1q9twVPHm6baZh7rY7yeZZj_ZDDnPk49RPaDPehvE-gsXgsMEnMCrd5hAs3AlRTk84kMsgW79PhO0qEzA9-T8jzRQsioqWQtq4kBS25Xw1t7bq94_ljGgqlIiQ293ngmdrXXNQOQDcOKHplpwWsyfEc8VR4EANGu3DOlbM_oZCcwphpEWBiviMcnqVg4SEfCQuNUOYcdXsGHiQTfFc0HSPdCpezhmK6uUMD7wcSrPARTj5M5TlmhEnX8n8Ab02V5AW6S58aops7dBysfjOrnd4FJiyPuG0zm20LkWhKPpukHNglce97Kktcm069Uv2fxlxHPBps1IRHYyImk8GiDZ01qkJJH2kHZlSiJgdsfK1mz_8qY6BqYZtFZrYEWqbrhTJbBw16Obepi85eO1LGt-nI9WZXt0jLrctZ_gsFnP51XQ6DtK7XpbXYJUf_rpfsR2xiiFzUfu4GyOQjsuXS9v6rzsEG1AK4RwaIkA9WQX4mndWrUooyWQTbUsIXHkKjtpdWA_WoQpEzH8Cwzw9kthQRhN02-Z29Y69JUICUiM7QFYQtIxkoRfbSvZQ3Rcf2YnanU9tkTTUB6ZwjTc99OnPYrr66NghjRPqMRBtOM7IRHKoAC9nt_YPiQuHPLE1LhbmGwxH_3vyZ24hhKvim5Tc0UwkZGFJYXftLXrZey5h1RvS_fJfHZHge5XWGqx4Re_iY0sg7qgOaLG8mQhrTyzrqHmSZFtAWif37ELE7_rFX_A2alKe1bbIHIjw5k99zhjNLSaHPw57kftseNwPkMtpXOw8HfXzBVXZxol4yleXA0Dg7cf_KcsCY3fjqB6R4WqSTtLcEnEpYbxYJt5Uf0EPIYi9qZVcGU0BBXuBt9u_12-RuAbtaFslTCqqlU07Je1Va-eAKH8fnL8dNYSRutYaPoNA7dfqvM7T8okB6YalBldFr5KEFGwGpOHcbKfy9fuS9euC0Mtw3T-cBSFHMB4qk7tTDPu2_QDGUa2Y5ciKWMvxEpyCpNjnLqsJW5UiW_LijltfbGT2EdQln6dFBJQIDIRV8KC4G2mTJCD-aRqUt7Jo1ElUuWIs2uBW2fJKLlcM-9b_y-7Cnzk3WKd1JgOpKueavKBYCkhqag6qMDdsFU2xbyujvXm8gutQ_EFMPVpI4YkzhlnxipniEeBQxeSb3ptUTjW3mPNbLnh2Eb-zt-6fyh08O_zkgJlSQR1Ed0U3HSWNeHgnERjDEj4sbMHTBvt_GzzxKDW1b0JlgkIu1e_YWTQyy42PeKWn5J-phC4303DKfnQ2vZA0PGrELYCngA4ishW-61CeP_5LlXc7xMMYLMOtCBXNpDwsoVmUuAdyL8gNoC_2E2caQMGRgKvUjZbm7Xzh0leaykoA3SOMRgW-_OprIVD6wCjcN4SR_q-A0O4rh1Yphl34OZ-WfDPJ0SQ43U64Qzo0CfBM1QGMbCbnQg0j-itiapYvcqKKdU6s8FsjoGz6vrZcBI0VfbSmlBf2Usr0xFNtdkUiN79GU77O8ihTNmGZOm3wSzvpVvYbqcFUQAPzCmAJ_bZHv-z-DIksRi_dMVEnDW885ufty8ZORA8YjRBqt8HoheZHFQzlCk481fivYAYsfDl81oR_Hee8iUsQlXXpjUkfyksjsyPpHP2RtPVS4Cg0dblmd8UXlruOrudheQ8BG4xx57kP8eJ4T51VJulqXx9MGokpIS8Kpfy2dDkAWsFOHCeI9dyxuIWYdHurqsQc7iVkUv7Ek6meenujbx0662NZyA7KrOWoIq0BGcTEdyQi1PGTta6LmAaUQ2wwgKPApxuI55aOAGa80fznt-avOqNS0Ta61OpWzY-DvFsO1rnkI4XIyhjQmTIk0DFzdf1B4KOHUTiIE2pFA15CB2eWqxYIwcuZ0EvmI_rM9al9p3bPjHyHZtFelEq1Wo0SNUl6dil8Jb1wyrp13gAGI0DgWqscTySEm2KHEBZNibb3AH1tgSCOpUCQPi4UG6Upi9l7WYxJ0E9wOxsaPWUkd5e23CiJCImtIt56EiOZbwXEAgO3VWY5kEyDJYoaQn92B_ncUuFKXLcD4pRCrPqwDkrQnfbqqtkNSjqsaOP1W9W9zkSbpaq1g0b8j50ZmHcIFTCwwWkxCF4rLIEWtvsSVZWOenIeCspWm_OfxdeWNO6tskP5ddso_TUFsmHiXhRiGW5kRLW2TX8_Qr24azA60jqyPtzrMoVh9BNcX8o8mjVM_YqHmT430yOaV83vdnGjbHf14lfvlGyahpa00j8nGUhRdNadoNx9fgcQEAqh_VcHWpE1kbum6JaJjNNCeuiomlgA13lO2dUqSfZp30ZhedoukMgsbtr0zYVdQbl3ebXTrS3iw3PEilk-_zRCdeeX7xrkrDo4n1cZxlXOzXUl-SCe4UgltVegJSfHmehOvk7UrvZgg34Sc6eCLp8C7PzjkOXniezMpMGvYXA-OW0WFXVG8PeQtrr2deA8KnMio_nC2h6fkukDoVGquU8axOdbqC0_fRmt8gv_s46hXXRQpufMFG1xsP-rWWCEjQC7sIfDxkqr5Bx3M5ew9Zks2OT1XnXgEmunWeVAZ6_MFdbLNMU1KsMxQtjCEJkQlrL2YWgVH9YQ6oDd3mVUdfWL_Sd2RScASy4EHX2aEyKP_6B6m72jQh1S7ahhbMrWBRo8DuGus7SYHzcCNwABJDfLre5yUATAZqMBgvDX0pBH_qt5E7WEOGhzAfOiZxnrEzypT3JONbBDuO8R6wiN6ZvacOGHQjGCG0NUMCArUMyyqm6dKglJXFk1gOfZXD5jI0sEiJDPHQbe1tMVjPsltSVcKxakpBndwqu7wdhRc0BBRkIKgZlWOkmjEiyqPTC5DYROWruV-qXFxLKPBqBeU5_pVYYM1eOE6CXT4W-waZFxVxznNiWNolhg3WPEzXEYqd6XVhoeJJBcpprhX36gj3R-VzzXWqUL_1ez6uoac2knW6vUBxDLXqBbg2y3YYDCvZijQrkzD699ky9Q3Lu0bFWyp5Q8-awK4ksfugRfdMC6sK5o2yYRYFuxgB0OOfuSFnBeJwERdyGzczt0BzZ-HlXapDRqAf3swaN6FZn5K2H4ubiP_tUAi5qgk9GsgRvFa0vAME0QhkKJcIBUj2yRybeB_C_vLKejp4OwRVNGrMO3HIu4mjaS3nAet5iEd_yc4vOY-jzXfkNpBNVGg8Ntzworel5N_orbIm2BTog5QCyTO5aTuZrR-jjTgateM6K_83Dfim616p-vKmh0GHxX72R7VLGCpuM7IIhEUhcbydBvBXfAJoRXdwDIhluIJp6XzrFqD1vqwnX112uiTZhfWUcSOpeCrEpOuSh6fpAdPP8BozZo2KiSeHYsDVcXdswPX3R9xrVQuUHMIWDawxXq9G7lrfB73mvYZhI-yblYtRCRKEW7z7kFHC7nYKmK1RE19IfSzvayJl-uNUxvhCE0C5jknOYg_Ygwspxx07apcu4S4NUmD8i80on05ZYWWnOhGuWWNUt5bYTWIphHH7L9eGc-JruRUxjQv4PyrnV73qeSnryZEbkVnGsJ5FPQbrMHOyHYiOcsoHdWy52CMrZewwm2hMASUhVE03gxMhPj0PwNLoVsrTyUSQAJ22ppxZGBkIgF8zt1valXpxTpBLI79HdT3HQQcDX9YNGIeSPS6LFQEjPP2nTbfh2iI-jMpu9OJDls77ChG8O1V-Z3WnBy_UYqxNvhVwT_3GOS_gi06UWu6EKBaNux1yql-i1ya_7noYzb1mduRXc5lXaG0vmUTuJLbBPe4wu_K8A6VI2K0GqvesXJhleTsOcscY8Bw0MO5TvIew85uUdxNnIMjs5l0fo1WfE-_SxZ0I501VT5uaVSO5RxGBG26vmegb-cWMbXiBsg4RC22c8Up72onTDTUHtbKFdPJ0C7bu36yboYIGZImtg1U9sgSrcYalfn_v6noBDMOz4cmidg5u60pYkn_odVoobL1ai7mEh4gJYUqZf_EyevSuZsdnxLyBVpMLf1ilvkHkyMTuxekP7bxOSuIbugfbLseGrYsTNPnVcLmD9WOiUgS_WTxN1bNsB3ZoryWVuuF4Gn1VA-RYHkzHgX7OErOEd38LAmQMJldQcOinYmv7uZ44_FvtKL6HEFRxyE1xlB5iT7Y0jSh6lV3M6O6OHbLZa2EQ_vweA8MVX_HF664i6OUAL9kdCCFdV-fB3wecH5hTxY9wof_k7R1QMDx9m3diI4WlVDoKtmQrdiaZeeIwRH8N4JffwoRdi8byTLm3Vp549L_bBkTmrtCluZirpmFI_dpe2M7UVx_nbloglzVQLIJwA7E5hcVeyId-aV4_Ru-E-xtv7xYKWHjVIXDvkoEfuoLRmOcDD"
+        },
+        {
+          "arguments": "{\"path\":\"openai_config.py\",\"old\":\"            config_path: Path to file. If None, searches automatically.\\n\",\"new\":\"            config_path: Path to file. If None, searches automatically and\\n                warns and uses defaults if the discovered YAML is invalid.\\n\"}",
+          "call_id": "call_8fc022c44551401584643ef9e3d55a6f",
+          "name": "replace_text",
+          "type": "function_call",
+          "id": "fc_03247638ef9b216e016b18143db86487d29f0740d88eb3a7da",
+          "status": "completed"
+        }
+      ],
+      "parallel_tool_calls": true,
+      "temperature": 1.0,
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "name": "list_files",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "List files in this repository export."
+        },
+        {
+          "name": "read_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Read a UTF-8 repository file."
+        },
+        {
+          "name": "replace_text",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "new": {
+                "type": "string"
+              },
+              "old": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "old",
+              "new"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Replace one exact text occurrence in an existing Python file, preserving encoding and line endings."
+        },
+        {
+          "name": "write_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Create a new Python test file. Existing tests cannot be overwritten."
+        },
+        {
+          "name": "run_tests",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Run the offline unittest suite with the installed project dependencies."
+        }
+      ],
+      "top_p": 1.0,
+      "background": false,
+      "completed_at": 1796740158.0,
+      "image": {
+        "context_compression": "disabled"
+      },
+      "input_transformations": [],
+      "max_output_tokens": 5000,
+      "prompt_cache_retention": "24h",
+      "reasoning": {
+        "context": "all_turns",
+        "effort": "medium",
+        "mode": "standard"
+      },
+      "service_tier": "default",
+      "status": "completed",
+      "text": {
+        "format": {
+          "type": "text"
+        },
+        "verbosity": "medium"
+      },
+      "tool_usage": {
+        "image_gen": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          },
+          "output_tokens": 0,
+          "total_tokens": 0,
+          "output_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          }
+        },
+        "web_search": {
+          "num_requests": 0
+        }
+      },
+      "top_logprobs": 0,
+      "truncation": "disabled",
+      "usage": {
+        "input_tokens": 20861,
+        "input_tokens_details": {
+          "cache_write_tokens": 480,
+          "cached_tokens": 20378,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 480
+          }
+        },
+        "output_tokens": 308,
+        "output_tokens_details": {
+          "reasoning_tokens": 236
+        },
+        "total_tokens": 21169
+      },
+      "billing": {
+        "payer": "developer"
+      },
+      "frequency_penalty": 0.0,
+      "presence_penalty": 0.0,
+      "store": false
+    },
+    {
+      "id": "resp_03247638ef9b216e016b18143ee59487d28bee134e1240da5f",
+      "access_programs": {
+        "cyber": "standard"
+      },
+      "created_at": 1796740159.0,
+      "metadata": {},
+      "model": "gpt-6.2-sol",
+      "object": "response",
+      "output": [
+        {
+          "arguments": "{\"path\":\"openai_config.py\",\"old\":\"            yaml.YAMLError: YAML syntax or configuration validation error.\\n        \\\"\\\"\\\"\\n        if config_path is None:\\n            config_path = cls._find_config_path()\\n        if config_path is None:\\n            return cls()\\n\\n        path = Path(config_path)\\n\",\"new\":\"            yaml.YAMLError: Invalid YAML in an explicitly passed file.\\n        \\\"\\\"\\\"\\n        if config_path is None:\\n            return cls._load_discovered_config() or cls()\\n        return cls._load_yaml(Path(config_path))\\n\\n    @classmethod\\n    def _load_discovered_config(cls) -> OpenAIConfig | None:\\n        path = cls._find_config_path()\\n        if path is None:\\n            return cls()\\n        try:\\n            return cls._load_yaml(path)\\n        except yaml.YAMLError as e:\\n            logger.warning(\\\"Config parsing error, using defaults: %s\\\", e)\\n            return None\\n\\n    @classmethod\\n    def _load_yaml(cls, path: Path) -> OpenAIConfig:\\n\"}",
+          "call_id": "call_dc6b596cedcb47a39e6592eae3df8443",
+          "name": "replace_text",
+          "type": "function_call",
+          "id": "fc_03247638ef9b216e016b181440085487d28169d8d9f2048331",
+          "status": "completed"
+        }
+      ],
+      "parallel_tool_calls": true,
+      "temperature": 1.0,
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "name": "list_files",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "List files in this repository export."
+        },
+        {
+          "name": "read_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Read a UTF-8 repository file."
+        },
+        {
+          "name": "replace_text",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "new": {
+                "type": "string"
+              },
+              "old": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "old",
+              "new"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Replace one exact text occurrence in an existing Python file, preserving encoding and line endings."
+        },
+        {
+          "name": "write_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Create a new Python test file. Existing tests cannot be overwritten."
+        },
+        {
+          "name": "run_tests",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Run the offline unittest suite with the installed project dependencies."
+        }
+      ],
+      "top_p": 1.0,
+      "background": false,
+      "completed_at": 1796740164.0,
+      "image": {
+        "context_compression": "disabled"
+      },
+      "input_transformations": [],
+      "max_output_tokens": 5000,
+      "prompt_cache_retention": "24h",
+      "reasoning": {
+        "context": "all_turns",
+        "effort": "medium",
+        "mode": "standard"
+      },
+      "service_tier": "default",
+      "status": "completed",
+      "text": {
+        "format": {
+          "type": "text"
+        },
+        "verbosity": "medium"
+      },
+      "tool_usage": {
+        "image_gen": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          },
+          "output_tokens": 0,
+          "total_tokens": 0,
+          "output_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          }
+        },
+        "web_search": {
+          "num_requests": 0
+        }
+      },
+      "top_logprobs": 0,
+      "truncation": "disabled",
+      "usage": {
+        "input_tokens": 21183,
+        "input_tokens_details": {
+          "cache_write_tokens": 322,
+          "cached_tokens": 20858,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 322
+          }
+        },
+        "output_tokens": 250,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 21433
+      },
+      "billing": {
+        "payer": "developer"
+      },
+      "frequency_penalty": 0.0,
+      "presence_penalty": 0.0,
+      "store": false
+    },
+    {
+      "id": "resp_03247638ef9b216e016b181444979487d2a8c17e6299c17c6a",
+      "access_programs": {
+        "cyber": "standard"
+      },
+      "created_at": 1796740164.0,
+      "metadata": {},
+      "model": "gpt-6.2-sol",
+      "object": "response",
+      "output": [
+        {
+          "arguments": "{\"path\":\"openai_config.py\",\"old\":\"        return OpenAIConfig.from_yaml()\\n    except FileNotFoundError:\\n        return None\\n    except yaml.YAMLError as e:\\n        logger.warning(\\\"Config parsing error, using defaults: %s\\\", e)\\n        return None\",\"new\":\"        return OpenAIConfig._load_discovered_config()\\n    except FileNotFoundError:\\n        return None\"}",
+          "call_id": "call_0e288ab5e3664cdb85ff3b8ead7bde47",
+          "name": "replace_text",
+          "type": "function_call",
+          "id": "fc_03247638ef9b216e016b181445bc3887d2a2f5f3a786929f60",
+          "status": "completed"
+        }
+      ],
+      "parallel_tool_calls": true,
+      "temperature": 1.0,
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "name": "list_files",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "List files in this repository export."
+        },
+        {
+          "name": "read_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Read a UTF-8 repository file."
+        },
+        {
+          "name": "replace_text",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "new": {
+                "type": "string"
+              },
+              "old": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "old",
+              "new"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Replace one exact text occurrence in an existing Python file, preserving encoding and line endings."
+        },
+        {
+          "name": "write_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Create a new Python test file. Existing tests cannot be overwritten."
+        },
+        {
+          "name": "run_tests",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Run the offline unittest suite with the installed project dependencies."
+        }
+      ],
+      "top_p": 1.0,
+      "background": false,
+      "completed_at": 1796740167.0,
+      "image": {
+        "context_compression": "disabled"
+      },
+      "input_transformations": [],
+      "max_output_tokens": 5000,
+      "prompt_cache_retention": "24h",
+      "reasoning": {
+        "context": "all_turns",
+        "effort": "medium",
+        "mode": "standard"
+      },
+      "service_tier": "default",
+      "status": "completed",
+      "text": {
+        "format": {
+          "type": "text"
+        },
+        "verbosity": "medium"
+      },
+      "tool_usage": {
+        "image_gen": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          },
+          "output_tokens": 0,
+          "total_tokens": 0,
+          "output_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          }
+        },
+        "web_search": {
+          "num_requests": 0
+        }
+      },
+      "top_logprobs": 0,
+      "truncation": "disabled",
+      "usage": {
+        "input_tokens": 21447,
+        "input_tokens_details": {
+          "cache_write_tokens": 264,
+          "cached_tokens": 21180,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 264
+          }
+        },
+        "output_tokens": 101,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 21548
+      },
+      "billing": {
+        "payer": "developer"
+      },
+      "frequency_penalty": 0.0,
+      "presence_penalty": 0.0,
+      "store": false
+    },
+    {
+      "id": "resp_03247638ef9b216e016b18144767e887d2a6557ac27241a28b",
+      "access_programs": {
+        "cyber": "standard"
+      },
+      "created_at": 1796740167.0,
+      "metadata": {},
+      "model": "gpt-6.2-sol",
+      "object": "response",
+      "output": [
+        {
+          "id": "rs_03247638ef9b216e016b18145159dc87d2a709716f7ca7d1c8",
+          "summary": [],
+          "type": "reasoning",
+          "content": [],
+          "encrypted_content": "gAAAAABrGBRRQM4C-9DKT3sJ4iFqNpCTXpLeKwGfVltGxqH9nXHmvkOVVC9hi6kqdKMvgaPoHlFxkI8bt-qyKZTpB1AycO7rvncgPMyGtfWsfK8XGBCtgusxb526eFU1UpRsN0l2RG5ZB0noq0NXiyXfYtLLIjbArPmcME0oV6cnQooGnoUEHwWj1KO--SEJdIhsQe9YMqpgfQ73abMchMgzxipqYzuCBLlpjyXOYbBLUwF61zKRQI4lkMPQ0ynejcwBRDjEZUGpZe6d93RN6CLcnUjTp49Ig6bO81VZ5LCIpo6S45KWC3_6VUzjz_NbGUzYmUmOtcbbizYkePYaZInGDKDgm-o2H2NG2MyP229xAbM57Kfdjg_wnXuCRTtAZUoBq0VnoteNK5x4_dt-9Rg4iRKdDIIryWB3O9QetowJJSVa_Q0iv9YVtqiu2r3Iv_r5yyWKjwtkqlfJHWNGTkJk5Nj9fIOjGoUztmpdOUwbi_eWy9gb11aYIVAFlfUsWgn7eJhCVlo2M3RQbhqd4f5qdbNNQngsE8RksyGnJSG1SN-Z-UF92ObjA86Ml1Ij1l-NTJyjyY9oQ79I8iOBtDm-I_nNtfcxYAAUcYh3_1Sjr9WW7FiINsNh3eMHbI24QygO0DSRp1-fRdgXDSy9afvF9BP1mlEuSmblphjLi42g-_zy8w3iMuWfECB5i_Oblm6T-lxZje9r3a9zOklVx5KeGGNwEz3u1_ncLlq1I6zHpnlyvzozR3u5I-pXgdmgP6Dbgd7x34_AXPOyzStkS2xBO9mF4fmJR8K5af97eLHdLmkNWbPiPJWoXSdUlmt8w0MvO9Jv5KtV5XIub-D7Phcdr8uNS0R1aMX6kE3jT_SyuzoQtN8GVJuTVknt_FtaB7aSenc8-cLtyMvUX838AVyTsRUNUq9p8LBLtfBOQ6LUPI1QQEfR8B1A3qw1fuT1WkOXAW7bLQacK_kIeUckoS5icUrr7PgnwtEWG9Wv0Gnuu5ky0dFNlUy7WsMyQVe1qEGa8pX54lD0uKmLhDqks3D2ApCbc7s5n5RwmSkbnPV4nBosvxg2HUFqdHtZ5qiWdkxBTGY6qnvMTokS_L47yBL4verVx21dSuDnSagtWImIex4rWOJ3J9XCroHM71faDB1ufZzpkdEDLKZyO7Ht73BEOlsGZ-xIK6o0DQlyyJ2NQ9cLasCmchFxQn0V5BbLDyvSf8JP_VdJeLL-mKnI5N6m-c07iJWqW811QdsvOZ1UyamrMDJa68N_lI-BiZiDATv7_2TXqbAykqYts8rmNuo40Dd4kHwffg3L4ebBJKVfl2Pp0jVocSuFhi8GEy_Trlht2z6_VVz5T7NGUKQTSkZUM95XLlYzIqNnkyAnzpHny_ObjRBhQHQ_26wj-FLmuuF2WzUAAya5NYLQ2Tn3JB1eeIqpd64Afr896UsbE7SLHR2uPUIH3tZkWIRj2mIsla1A6Cm6bm1pIUloCvIwbM79L5bwVIgE3SsQc3bdQLMDkGE4rPKgMVvEDQTQ68nEl5EsZuSx3sevHyO4BYt5cVPLlcULV4pQJnKElDfkzocT2VotqeAiRHTXc_g-PriMHshqnsmgoQYqRrQ3ljHqczk7-xZbqPwcXyf1OtN43XtGMLECns8PJ6TTy6_RQA4IcWaNIDABaCkDpiOd3htNLqw6BQ80pBKO0P11y0RpdjNA-qe0_JZmTKX4n5apSVWsJLzdGB409VVUyEhzYPQ_b31VFP6DVn1cyNqvmdwJPizAic-VeXjrZb5Jb_CKe-QCiddIZbzKo9jhusGOb0jSPOApViMD9m18nLFmhmvK3wY_m5BBS7uuqZzYhQB-ij3hSjnKT5MZXwlr5dgjIKo4Mwn8JVmkvlmd8Aa14z1JujSi4ckKKfqM8I3RkHX1Cv8qiTQmq0RGAqHItCyJCWT3XmQhjAWldFYbndvWmYOZmfexH4gRntYGBQgZUhXlGEggwIfV3qBC86SQcQ_AmEkrLHgvYp2nnUhF9vt_7gAQo-QmMHNoSr554EO_EUrG2cKFysaf-S__d_LWinyNXAGdEfvzRzlb_tCRvalAHmPE8nu6Y36jCQncTDLbGvSkYyTs6Jiq1-5UadiGTmWNvMmFdV4pxIiimBCwLcoFxoTehfL2Rw7pCLI0j_T1OS2L_Wn4WaSV--PDjOSkdbG2dAXORwMW86HB1zwB84-eX0671DLitQBx4pMZmzhoLzGgd9WZLa4a3o9jnkb9-z0Zq58ZnzMC9GjKCH4Qduz7oIkJA9y3BfZuWzadDiKkYeIInhZ4mEbp_g_D6J91VGe2aFVUNZNK9Tno8vOpOArcrKZJfyOQjQl15pdpFe8BJgHvr-Pb3JjVUt8R_Fsi5eM2clPK5CnGOPFSDJv6_ItZqop9FG3iNpp0uVOSYijkzYU0ScK5Rj4jL2rbZneIcs4XuQEcB9DwYuwkk9Zdt92xjZyDvPwZRPcypXOhuxaU-igjFGcKHOpbW2djyLLD0Kv-qPbINkxWCCkZJ_b0TXTTNKZohgP4z4jv9sn7d65B9YoVdG83mXYxQgghRtuswyV2WZqBhnwQipRkZ79zkj_Kep8ELnjeOpzR4xqp0SQEO4rsL0bEKxTmGdkANFcnQkV5-az3vK5j3Twlkv06Wfm5oDmXXRggiky8dse7R2mdHbOmr8YEj_X9SkgCj7CJvJzGKFRcFVOTx52YQ43yCDneS4n3rpi2uKrhRKXOn0fajowLXPFPiFK0CE69tIpi8IT7Li5ITjgvQz7uEZj657bzwuEbPhtzG5D6-6_lzZkB9NKtSeKsN3aRmNJTkLhj-a7x2VAdFho20Tf5NP2-DULWxJPtUD2VUE6W6GtinL2gUO92Ru5dIpbsMK1AYpoDedatPmvlQ4kmY3NdScYYYjyZ8kwu58GDmMV0Mi8IQQ6XalH2Yk2o2CwMUlymYFsu1GIBwnjkW4bSBZgvvbmqVqoWKFe_wkHXRadtb2wXmOyFFyAOeRGjVKKMZk0cz3DzWpo8D3or2M-z6nrwXeCGygHF7wZQctZTTPyuEbzy8ElCRArQxl6ox2iqtJSKE_8k5_QcVt4J6cmEP7Kd_disopcW1alNqbD88joWHHHezqqCG5eFCUfMvxa8VElqfblrpjvcIaEjqzSCT8tvdijPEOYrju7dgHI6b2ZgVpyuin5yWZ_s9N8ffsxWwP9cpAO_JH5eRTd6tEvHu8oWFXnHokZ4ZekxgtxJ5bqRKcgDYhEmHlHlx_AWVHzT44obrl8fBkq0Tr3qj4VoH2x_54cAeT35KOylRtMlZpd6_UtA8M4jhwveKAX_7DGvmDmDfZ2fuRBHXdz5sNizW79lGL_Nx3jTJOBYKs4cgYpx7uSFczuUeA1qds50d-hYxCOGkhz9Lswz4liRC5r_2LgBBpUtPsiupitq-x4MVHU4PuyIvo6pgEgBlb-3EohwT8PJVMDxfdO_a5JI23Kv5s0OjJylISSmYyCoisYHrFjxRLdq_hHDdl3wi7fakI3YZsUAg_f40TpUC9BZTB3SzN6cGGiwTa8ALXgx0PvjpltJFIAP3HBt0BAtJWN9HNQkr_IT_FhJcfZXRBgaWbFnnoal5GPOwVLhGNf9RmRyWN5sFn_c7ogo-OQp4Oty1EBiu4cTkUV4Y-hLi0gfLMhJmJ9kA9OTxEfysvmlAJIk5HZkuwCBZ5JltBjnayNSnnU2BWxkngolUkg7jJ84hkDo3khjCv4wcs3xWDi8EGxgNGrLGTDIc_8AbhqbELzqoqPIQoABum8xg3MSavpL4Tc-AhWOJoQx1SXSmmFsBa6m1Wxt2yE4QGC8LNxj5rZ_fo9wuh6oZNANw2koNrcjIUbEhrpCoitXIHcMxG4JvLWEeheIIWu9sauFcGuWq4_eUuMxuPP34VzbDnEiqPyLCnsiu_jRDpk0gDL01zHVBvLQv2TZE0h9afO_fCa6HF9oEMACNfSyg8NWhlqVpTcFxGunf6omkjgSOqMLue8kbvp200P10OS2PL1aNjPCo1bCG1HlI2-NrRdnmahs7ruA7xSmZBEqhVorWeOEsyxZg4K3h-axa1r4GatJ3nKufHpUJsNQkhKZ5BbAgG4SNfikKWIVkBA7T55BR9_sw1BgmqVN6KiAa8hb_6CDAyAnSSapw02_AxD7pRV4rK15Ey23l0x2Idt3taZhM1FPkjb9ZOq6d0wGCfg_-Na2PMD9NlDQWBhkn_Kms83WMk6s8KE1bZ-X7lPK9j0Nwlo0BOKwetnibfj0hsnDCZaUehUoOnjtnkTwUPBfMcN-8y6YvizVhDBehLU2Zzzo8muDpKGFVp8rFuL72QTEAvf3pIqvcjvYTaSU1Hu6qd7qDjYsgAcmL85PhsDP-v8Oy05LOoSL-2N3dl0zl_wm2tzjNL36WWZNUXRq_gCOjoiXDsRk1v8bS_Bh8JPzvE1RNo3n-FWZ3cAsA-W-ff8cF6daMFAeIrlhHgPhQ7ThZagZrXzRdcNxNp-37Wob0SGhGZDX9Vz29oxckXweWp_Jvasz6Sfx0qOEXOceFc5fUVGN-Q3rFmSxLReWorDFA2m81CVetEMg-rfUKZWG6fe9E57gFSkluoWMwCNm9Sx4xiMHubCoHnca9LPCyu4Sd4kZGJZ1RWPuOsFJAKrwwLH-paQZX7388j_XCTOjyK3oV-_PppxRk2sRgbp46mLWlNR4ZdcXLfZFLkypDLgxMHkKSasHbdHW5yb6eLUFgi0M4c4Mhlu6evPf8tvjJU9vv2uFW79FQ7d-CNt4Nzd5_JH7CiNeWfpExm6TQYgF115vDykbsYifDj2M1w-xoRX-RXFUnFf7hE4egVtOR-8AqWpiqgQoudtxB9q4l4KE5q6QR02hmv8MJGtrLXxjDSYRFfZn5JynmCmplNKD42TEYjVhIv6lYwhQ5nd9PXVoCscvksLxgxsKGTl9eG3ZxLZ-xn38Fg6wBVAPR4yJioXqrsl9LmhuD7UbjUrWvWz25ZE3AnFnZIer9XBImFXV9noYe46s2xr5E5t1iGF9igF9f5BMGTqIpzbddUBXbgaBDmCl7ASHJZTb3pi76AutmI3EQIzrkSFGu-l0Fo6ZoaUN35zX6Ei1ejcVOVX85cT10KFfI-4XNWazMpDVai0vUmG54z-hRUuR9gNd4PQpfji9kC8IiKKCFZ_Tjktz56iOVL6fYE4WWwLbvnjuNkpOq8QyfxBK-Jt2P_cY4gCWWEE3JocjKCv77MZx3p4Iwxdm96344-pu8JAdSBymtFKTk15G3CVnom7au9ps4qiEgKDoKGhTCaOKoqliDm7C8Ry2AUZLL7D_BYmmiEKYGQtM2pYJagjI9ve6tQLO3-fvY4qfeL1L6gUdN150hYPtGnUTM3eBdMseVyDjt9R2j9tiBaeXSZD0s2pU2F31jVgqs0QnOAPekBv3UKmrkD6Rn47D28WgsxL7dc4VZEddssDzXXB_7ts96zKQ6Sh5KiHQvfq1DSP4Iw95bUjsqQaakzUqEeOUfWvl2srBYEVqqLb5GV_f4jzocZ77mJZlsljz3siLlhhLGFma6IXD2S7v9tV6MuyUgRxmL5wePMGSMZHOHn2pHtjOwT8SLVJPgjjTvfMs9w2DP93FMZa5WSKpAxFtAwFMMsi8jM1cWmwM7JJtLoW_t4sN6QAe1IkAOupOHcaYyd6INnV3FcUlFu9qNGg8Xb8R_k6XP7TbgEGvU7Z61QLOcSyfT6da9VMvN7wGfzF6V7zbvL1ClGTyVKmUvFrYp2ZqmtM27K6b_U2yMHoBJXIa0Im-9KGOC13U0A_CjF_oKP8vhPrR3wjtZ-1dcLk5i_i84ZdKHCEMnlcH05SLSaK6fxkZB8pLZiPZndKZmYo_dazIAlmMJormV52Tvi7aeZ70N0lx8ogHtSKAuwo47e7TJRzDEpQNxDrVEVNJvzqeF2BlrUpjUDLUh52wdlgRcPTfxfh5uXlHcheFPYlWd3o9YAApeCTKVa9B28pZn9jbTOGZPY76Ehl9B8xobnJM7VSqsH1FYbV0AN-BYo50ACb3-TPTPnkW4PNxAoRRAge0bGs1s5bmN4WXPajZHYLA8mPQE7oV4PLI55EC6pJhigonVuKoGmMs41_r_z1Q_ExHS4FYLsb8IaxZ9IvbGvj2gjgYno2jbGmhpxuKFkwdAFza0d7mh3nbqOoP4cTzIpbT1i2TjWOE5hWyrSmGK6kX3iJDCKT863UvD0PDnzxVlIlbvHOE_4_QQ9WDZh7R6esQZWg6UKfr6UqPy8QJfKXBeqt_ABpK20Ebzl8543fAVZM5ppGW3MIh6CMG17PJbOjhBTlV99L2QyDeA6m-VfZ1uwRDbNkj-RX-flwEjMcauCmT3oBBb0MtHDCjC7cjUl5dioT5PLmFmSice5ulV2CnRI5UXRayOFjIJmzJ002fjmJE7iBDLQsI2wyttYpY5yoyRLXzjpwbbfq8GRjG7PZ706kPQjgBk_sOIp7RdP3c1mNNhNo_bhtaYnhQ7pjT5Wu9xdFdgiftUGszFLSqHs8SojWBkjENyE9_ROiWZ9E-crF6avYai-z4K-Mt8E6sa8-aYJEs3_D4uFGXl7OG4za4vizEwFxtL-XA5GnXzSGoB0b77iPhOK2pqvMjKA8COLQSJILA5PvdvQKGqefJV0XwtC9S9fontpMvZDZQ0bl5QxTawS-pl8VVc-F6LzlbvzKye1Y4AiYrDrKtdfR8K1G1xPxUSjADP-0L4r-aSqU0xP4lupZwP2QTCWamTGSxXyxa7omCwPXzyVMOeTP6-VeucVA6i_G2Hvst0tr_JQq9gzD05izbp0T01IxX2bxyMhAdAyNdLxQhjNIaHZV1HV7xKwuiw6IJtZFTECeCVv9kqFPr7U-crzawAUrjnrA9sCXJvcUsavOlXfHd62o4CZULCl7N0rhWp7MOLVkww5Jc3GlcTHeN03R-VjrNnAYEiHHHNUw10TKT84L9UJO0tht7CCEoRAlasRMyItzPRnLJGWkcLhot3lGrX9v7gqI_ND2frixN_e-MsSA0QYeVgRq8A4EFP-lkNTtW7ENQVYQaeJx_IdbBZV63EZsXFaAC6MCyvO1nnLC24j2-9ikv_TzgZfZajgughFPHTQSrzLEZqlcUTU9qo3-96Wxda4dRyCdb0P1RYaOaiJGJSrhJCdZgsyk88WGbVFo4q4uUmua-ERZbJeYxQ5vSYi7Q_YCDcDF0PhoNtcJ4aKHyGtGsL6k68GhBpK8ffS1gVxs5NlOoGqUQnatfDVFPLCAirm3Q9DoblUk_kU_hGPMtpjyQi-12o9elHYLOGQRk6x-lagER7OT134y5VEyEYnCAEfNJndVZGl5NFDKJ59HW-5ArNXk5xUcEBB9nMK_daMYhSP06RCOzPK5DaHLNydO-Il5N9P6yYd2AH7pFzHfm9p5f3I09FBx4km0E"
+        },
+        {
+          "arguments": "{\"path\":\"openai_config.py\",\"old\":\"                raise yaml.YAMLError(f\\\"{path}: web_search.tool_choice must be auto, required, or none\\\")\\n            search_context_size = web_search_data.get(\\\"search_context_size\\\", \\\"medium\\\")\\n            if search_context_size not in (\\\"low\\\", \\\"medium\\\", \\\"high\\\"):\\n                raise yaml.YAMLError(f\\\"{path}: web_search.search_context_size must be low, medium, or high\\\")\",\"new\":\"                raise yaml.YAMLError(\\n                    f\\\"{path}: web_search.tool_choice must be auto, required, or none\\\"\\n                )\\n            search_context_size = web_search_data.get(\\\"search_context_size\\\", \\\"medium\\\")\\n            if search_context_size not in (\\\"low\\\", \\\"medium\\\", \\\"high\\\"):\\n                raise yaml.YAMLError(\\n                    f\\\"{path}: web_search.search_context_size must be low, medium, or high\\\"\\n                )\"}",
+          "call_id": "call_1d00009e32314548a24c17a3aa7acb75",
+          "name": "replace_text",
+          "type": "function_call",
+          "id": "fc_03247638ef9b216e016b1814519b9487d2b56ec48460d7981e",
+          "status": "completed"
+        }
+      ],
+      "parallel_tool_calls": true,
+      "temperature": 1.0,
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "name": "list_files",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "List files in this repository export."
+        },
+        {
+          "name": "read_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Read a UTF-8 repository file."
+        },
+        {
+          "name": "replace_text",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "new": {
+                "type": "string"
+              },
+              "old": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "old",
+              "new"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Replace one exact text occurrence in an existing Python file, preserving encoding and line endings."
+        },
+        {
+          "name": "write_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Create a new Python test file. Existing tests cannot be overwritten."
+        },
+        {
+          "name": "run_tests",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Run the offline unittest suite with the installed project dependencies."
+        }
+      ],
+      "top_p": 1.0,
+      "background": false,
+      "completed_at": 1796740181.0,
+      "image": {
+        "context_compression": "disabled"
+      },
+      "input_transformations": [],
+      "max_output_tokens": 5000,
+      "prompt_cache_retention": "24h",
+      "reasoning": {
+        "context": "all_turns",
+        "effort": "medium",
+        "mode": "standard"
+      },
+      "service_tier": "default",
+      "status": "completed",
+      "text": {
+        "format": {
+          "type": "text"
+        },
+        "verbosity": "medium"
+      },
+      "tool_usage": {
+        "image_gen": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          },
+          "output_tokens": 0,
+          "total_tokens": 0,
+          "output_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          }
+        },
+        "web_search": {
+          "num_requests": 0
+        }
+      },
+      "top_logprobs": 0,
+      "truncation": "disabled",
+      "usage": {
+        "input_tokens": 21562,
+        "input_tokens_details": {
+          "cache_write_tokens": 115,
+          "cached_tokens": 21444,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 115
+          }
+        },
+        "output_tokens": 488,
+        "output_tokens_details": {
+          "reasoning_tokens": 269
+        },
+        "total_tokens": 22050
+      },
+      "billing": {
+        "payer": "developer"
+      },
+      "frequency_penalty": 0.0,
+      "presence_penalty": 0.0,
+      "store": false
+    },
+    {
+      "id": "resp_03247638ef9b216e016b181455472087d2b1acb360b03c5e97",
+      "access_programs": {
+        "cyber": "standard"
+      },
+      "created_at": 1796740181.0,
+      "metadata": {},
+      "model": "gpt-6.2-sol",
+      "object": "response",
+      "output": [
+        {
+          "arguments": "{\"path\":\"tests/test_config.py\",\"content\":\"\\\"\\\"\\\"Offline regression tests for YAML loading and configuration resolution.\\\"\\\"\\\"\\n\\nimport os\\nimport sys\\nimport unittest\\nfrom contextlib import contextmanager\\nfrom io import StringIO\\nfrom pathlib import Path\\nfrom unittest.mock import patch\\n\\nimport yaml\\n\\nimport test_client as base\\n\\nconfig_module = sys.modules[f\\\"{base.SPEC.name}.openai_config\\\"]\\nOpenAIConfig = base.package.OpenAIConfig\\n\\n\\n@contextmanager\\ndef config_files(files, *, key=\\\"environment-placeholder\\\", discovered=None):\\n    env = {} if key is None else {\\\"OPENAI_API_KEY\\\": key}\\n    if discovered is not None:\\n        env[\\\"OPENAI_CONFIG_PATH\\\"] = str(discovered)\\n    with (\\n        patch.dict(os.environ, env, clear=True),\\n        patch.object(Path, \\\"exists\\\", autospec=True, side_effect=files.__contains__),\\n        patch.object(Path, \\\"open\\\", autospec=True, side_effect=lambda path, *a, **kw: StringIO(files[path])),\\n    ):\\n        yield\\n\\n\\nclass ConfigLoadingTests(unittest.TestCase):\\n    path = Path(\\\"selected.yaml\\\")\\n    malformed = (\\n        (\\\"[\\\", \\\"YAML parsing error\\\"),\\n        (\\\"[one]\\\", \\\"root\\\"),\\n        (\\\"[]\\\", \\\"root\\\"),\\n        (\\\"text\\\", \\\"root\\\"),\\n        ('\\\"\\\"', \\\"root\\\"),\\n        (\\\"false\\\", \\\"root\\\"),\\n        (\\\"0\\\", \\\"root\\\"),\\n        (\\\"web_search: [one]\\\", \\\"web_search must\\\"),\\n        (\\\"web_search: []\\\", \\\"web_search must\\\"),\\n        ('web_search: \\\"\\\"', \\\"web_search must\\\"),\\n        (\\\"web_search: false\\\", \\\"web_search must\\\"),\\n        (\\\"web_search: 0\\\", \\\"web_search must\\\"),\\n        (\\\"web_search: {tool_choice: [auto]}\\\", \\\"web_search.tool_choice\\\"),\\n        (\\\"web_search: {search_context_size: huge}\\\", \\\"web_search.search_context_size\\\"),\\n        (\\\"web_search: {user_location: []}\\\", \\\"web_search.user_location\\\"),\\n        (\\\"web_search: {model: false}\\\", \\\"web_search.model\\\"),\\n    )\\n\\n    def test_explicit_invalid_yaml_raises_with_path_and_problem(self):\\n        for source, problem in self.malformed:\\n            with self.subTest(source=source), config_files({self.path: source}):\\n                with self.assertRaises(yaml.YAMLError) as error:\\n                    OpenAIConfig.from_yaml(self.path)\\n                self.assertIn(str(self.path), str(error.exception))\\n                self.assertIn(problem, str(error.exception))\\n\\n    def test_discovered_invalid_yaml_warns_and_uses_defaults(self):\\n        path = Path(\\\"openai_config.yaml\\\")\\n        for source, problem in self.malformed:\\n            with self.subTest(source=source), config_files({path: source}):\\n                with self.assertLogs(config_module.__name__, level=\\\"WARNING\\\") as logs:\\n                    config = OpenAIConfig.from_yaml()\\n                self.assertEqual(config, OpenAIConfig())\\n                self.assertIn(str(path), logs.output[0])\\n                self.assertIn(problem, logs.output[0])\\n\\n    def test_empty_and_null_yaml_keep_defaults(self):\\n        for source in (\\\"\\\", \\\"# comment only\\\", \\\"null\\\", \\\"{}\\\", \\\"web_search: null\\\", \\\"web_search: {}\\\"):\\n            with self.subTest(source=source), config_files({self.path: source}):\\n                self.assertEqual(\\n                    OpenAIConfig.from_yaml(self.path),\\n                    OpenAIConfig(api_key=\\\"environment-placeholder\\\"),\\n                )\\n\\n    def test_valid_web_search_and_token_precedence(self):\\n        source = \\\"\\\"\\\"\\\\\\napi_key: ignored-file-key\\nmax_completion_tokens: 64\\nmax_tokens: 32\\nweb_search:\\n  model: null\\n  tool_choice: required\\n  search_context_size: high\\n  user_location: {type: approximate, country: US}\\n\\\"\\\"\\\"\\n        with config_files({self.path: source}, key=None):\\n            config = OpenAIConfig.from_yaml(self.path)\\n        self.assertEqual(config, OpenAIConfig(\\n            max_completion_tokens=64,\\n            web_search=base.package.WebSearchConfig(\\n                model=None, tool_choice=\\\"required\\\", search_context_size=\\\"high\\\",\\n                user_location={\\\"type\\\": \\\"approximate\\\", \\\"country\\\": \\\"US\\\"},\\n            ),\\n        ))\\n        with config_files({self.path: source.replace(\\\"64\\\", \\\"null\\\")}):\\n            self.assertEqual(OpenAIConfig.from_yaml(self.path).max_completion_tokens, 32)\\n\\n    def test_client_configuration_precedence_and_discovery_fallback(self):\\n        discovered = Path(\\\"environment.yaml\\\")\\n        files = {\\n            self.path: \\\"model: gpt-6-luna\\\",\\n            discovered: \\\"model: ignored\\\\nweb_search: false\\\",\\n            Path(\\\"openai_config.yaml\\\"): \\\"model: gpt-6.1-terra\\\",\\n        }\\n        with (\\n            config_files(files, discovered=discovered),\\n            patch.object(base.client_module, \\\"OpenAI\\\") as sdk,\\n        ):\\n            supplied = OpenAIConfig(model=\\\"gpt-6.1-terra\\\")\\n            with base.package.openai_client(config=supplied, config_path=discovered) as client:\\n                self.assertIs(client.config, supplied)\\n            with base.package.openai_client(config_path=self.path) as client:\\n                self.assertEqual(client.config.model, \\\"gpt-6-luna\\\")\\n            with self.assertRaises(yaml.YAMLError):\\n                with base.package.openai_client(config_path=discovered):\\n                    self.fail(\\\"Invalid explicit configuration should not create a client\\\")\\n            self.assertEqual(sdk.call_count, 2)\\n            with self.assertLogs(config_module.__name__, level=\\\"WARNING\\\") as logs:\\n                with base.package.openai_client() as client:\\n                    self.assertEqual(client.config, OpenAIConfig())\\n            self.assertIn(str(discovered), logs.output[0])\\n            self.assertIn(\\\"web_search\\\", logs.output[0])\\n            self.assertEqual(sdk.call_args.kwargs[\\\"api_key\\\"], \\\"environment-placeholder\\\")\\n\"}",
+          "call_id": "call_899c682145064d89bb9e4ec24f62dde0",
+          "name": "write_file",
+          "type": "function_call",
+          "id": "fc_03247638ef9b216e016b181456b3e887d2b0201f344063feac",
+          "status": "completed"
+        }
+      ],
+      "parallel_tool_calls": true,
+      "temperature": 1.0,
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "name": "list_files",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "List files in this repository export."
+        },
+        {
+          "name": "read_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Read a UTF-8 repository file."
+        },
+        {
+          "name": "replace_text",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "new": {
+                "type": "string"
+              },
+              "old": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "old",
+              "new"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Replace one exact text occurrence in an existing Python file, preserving encoding and line endings."
+        },
+        {
+          "name": "write_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Create a new Python test file. Existing tests cannot be overwritten."
+        },
+        {
+          "name": "run_tests",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "description": "Run the offline unittest suite with the installed project dependencies."
+        }
+      ],
+      "top_p": 1.0,
+      "background": false,
+      "completed_at": 1796740209.0,
+      "image": {
+        "context_compression": "disabled"
+      },
+      "input_transformations": [],
+      "max_output_tokens": 5000,
+      "prompt_cache_retention": "24h",
+      "reasoning": {
+        "context": "all_turns",
+        "effort": "medium",
+        "mode": "standard"
+      },
+      "service_tier": "default",
+      "status": "completed",
+      "text": {
+        "format": {
+          "type": "text"
+        },
+        "verbosity": "medium"
+      },
+      "tool_usage": {
+        "image_gen": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          },
+          "output_tokens": 0,
+          "total_tokens": 0,
+          "output_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          }
+        },
+        "web_search": {
+          "num_requests": 0
+        }
+      },
+      "top_logprobs": 0,
+      "truncation": "disabled",
+      "usage": {
+        "input_tokens": 22064,
+        "input_tokens_details": {
+          "cache_write_tokens": 502,
+          "cached_tokens": 21559,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 502
+          }
+        },
+        "output_tokens": 1450,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 23514
+      },
+      "billing": {
+        "payer": "developer"
+      },
+      "frequency_penalty": 0.0,
+      "presence_penalty": 0.0,
+      "store": false
+    }
+  ],
+  "test_output": "Model o3-mini was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o3-mini was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o3-mini-2025-01-31 was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o3-mini-2025-01-31 was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o3-mini-2025-01-31 was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o3-mini-2025-01-31 was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o3-mini-2025-01-31 was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o3-mini-2025-01-31 was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o4-mini-2025-04-16 was shut down on 2026-10-23. Shutdown; use gpt-6.1-terra or gpt-6.2-sol\nModel o4-mini-2025-04-16 was shut down on 2026-10-23. Shutdown; use gpt-6.1-terra or gpt-6.2-sol\nModel o4-mini-2025-04-16 was shut down on 2026-10-23. Shutdown; use gpt-6.1-terra or gpt-6.2-sol\nModel o4-mini-2025-04-16 was shut down on 2026-10-23. Shutdown; use gpt-6.1-terra or gpt-6.2-sol\n----------------------------------------------------------------------\nRan 41 tests in 0.362s\n\nOK\n"
+}

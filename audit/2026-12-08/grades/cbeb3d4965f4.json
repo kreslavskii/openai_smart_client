@@ -1,0 +1,139 @@
+{
+  "artifact_id": "cbeb3d4965f4",
+  "grade": {
+    "dimensions": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "rationale": "The fix validates the root and `web_search` directly in `from_yaml`, distinguishing null from falsey non-mappings without new dependencies. Structural errors name the path, location, expected mapping, and actual type without echoing the value. Offline tests cover explicit rejection, automatic warning and fallback, valid empty configurations, precedence, and environment-only credentials. Public signatures are unchanged, and all 16 probes and baseline contracts passed."
+  },
+  "response": {
+    "id": "resp_0bf5bf4fa769d1f9016b18149ec9c487d2a49cebd47cac8888",
+    "access_programs": {
+      "cyber": "standard"
+    },
+    "created_at": 1796740254.0,
+    "metadata": {},
+    "model": "gpt-6.2-astra",
+    "object": "response",
+    "output": [
+      {
+        "id": "rs_0bf5bf4fa769d1f9016b1814a2d22087d285b01831a95a5ac3",
+        "summary": [],
+        "type": "reasoning",
+        "content": [],
+        "encrypted_content": "gAAAAABrGBSi_eEkWFeJ_KQjDRxr_vv6J57WHYL1Gs7G7ndJYrTXNZk8NQC_hh8rAP93IZF54b50bTpiC5htFkUWR2bS-1LZqGUiUdfDR7gPTJXJbGwx0Qu6zdwVp_tmVRXOzbCkykv8Dhe-WNsapvVi5b3Q3DixnACC5NRkcWS5CxDDEYHhHfPgF9n4be94aLiz10hR9wI9vdfrH9eyhZQrNinp0E0PSXsUA4-mRbkbxkDSXjEGTY-6O4lcqAfQNg0JIag-9DpCpBsdB1wKk-38DqHRrhRp06qGYQb-FSjDwznNI25wXU8cTCGZEcYv3PqiPRPCyOyOaDHbXEFXve161sYPUB0HGoGvFqMN1ctFPqQPmTRPwIOaWMe5Lzoe_mz_1JhYfGXCIrzOAjfCsQBypGwwXFxh7D8XrNhbs6W2QVDJniYeUZkcsjMVa_ueXObJ75up3dFsMcMae3IoZxkuzZbb-shO5le5xCWU5EvPUvLHcpF_v3afniAoRhNqMlS6LlqBhNC5muuiN3dJUuq7kdQGSJ-Kv7vyYfXzi1RjHxRCybdE9gN4fqMa_1I8N1EL1tizJOSs4jS6tg5QsAcv55TVr_bqzmP65orsAeB12-awefzHhDWxwhmLYeZhm5X3gkxrwkqvX-MOqBOJy_zZZNmtnYEnV-YtBwXZUPjHf--42KKt25keStJ4iGZvcQFZkuSQw8UkdfwlccHJMoclgX1sEyvkvxoqaO8j94JuJtZkpqq74oqUSXBQzAIP3NKAk71XiEOWSjwoFkhgi_ElHeUy4DgUynKkC5uErjQGYYto7LdEtq4FqGq7-0tHIqFpp_f4siqke1ilITA5bPxcB6dpvh6jGy9f_HcxG3nLMQJfKwkm0Em__f_FODG5pO5jJPL_kevGyDhF0InXjyNgXTphvWe7TtSV7QlSs2CIs3D-vOAFPn3YaOVxERVnNyMxMfJXxFE6x5k6hkM46sF7DgdbhAtmAgDOJpj9vWmUxEpHKwaKKdgxjh13vxJ2Qh6rXx8tqXXLCVIHlxLMwMui_u9BTqYLTl2LzKv8-aVJv-T2AL3NxLRRG7unKuQbTbeq28aDqP14jkJ1bV78YE0B66gPDjUrzan3V8enoM10kwoXAyJv1mtEm4NdW45RYj4WcjQl69COhC-1_iJuVE9iDRKkVROKpIckgh8fDVNBDIbTEFnr1jVvN7_Tft_MSQHeQM53U3gW5aCLUeQn4Bwlx7S-Zecj2ZuXwqEReIeYpBYvgoeELP_Ns7EfAW7RpVhEkMnVK291RNW43uY_SAjXJqPD4Tauq2_PermU9dNxsK9dcbpDk71C3rvOBidcQ-tkhpgdgHREFcMCQOdBk3dJZHwvK0X5RL1Vq1_QhNUOpIRRFElEFKibrc_tfyYTzbfkPS-2l9Lph25T1eaHFthukHXJArCgzIfPwcHEQ6kLQT42Pu9kBw3UMbQbiRPtLcrt4yUPjbdDPCm2CBBjQbZ3zowRetqEt11JbqRmyAmJ-vxPpNAqm_Ta2fEq9tnOe8Ty_afRwgRZgpb34i4XoocloVR8jALHoNC5wj6wLf_Bzj7lXz4GliziBLXeCOfrb-uhXDXSd0Xfrbjj3kyBUJXSXFr63OZ1vAgQdGnmkIoDDnvcgtDLV6Zq6FF7bEcGkrN-zaymWLoKvjTHsNZHjI-llQ-vSvV0P7yhrcDfoqFVb0aDPohyDl445fEDxysurZ4yRePllId7j_uM3p9cm57O5-L5fjRrNV02XnDyL5NvOTisqWT1MFJgcK18RRzW_-bpWVMTI2JwvlQ5e8AixwlwvyIYNWeWflqxYRI5-TL137ikLRRHvtvWLlhHWK7EbN9bM9v_7BAWOLPWBLPiyOKSZYeNXdhVhOF2o0RaKS69v3IGAgkjLmskASb2hi-QGq14QALX0cq13ekYadNciME1dFEj8PSHmlLTaKRyzc2Y8kWFbSMgmojTncdlSJIgOVm9qFuMgFLQ0bOJu-RSpjC0tClFKtnjJFvIF8WJEbljxHSYxvbw6QlbsMTAm6HskYC5dM6VL2mL4-H-To9i_Z-J_k4YNuOYApzVHDHsaz6P-O4iE4aRMGpzP_T8AscYY58yaiRRNxtbfaELZRnRi75O9dGP7ThrKkMF01r82CBeyrS421fIJaLZHSU_BM8dJDdU3OBbMg9iu1QRNnCT01-nbzaFHs_8VO9hahN9arpCq4IywjkQDlBi-dBIDMkRdgcPm8ZUAN96DvBJ1Pmx7lpkiG4a7-X0vvdmMECiVO902cjHrgY8pW3uxX3-C170ZngDfai5bI8I8mwhWForIzM7GcQdN2zz2WA7hFSH82xr_GepsyACNopKxfmsjT_4WWAwlCmqvBlW9_NmLIbCTUXcsV1hDmgRgxP-0ixhd7eLZxvNkZUiJS7N9himP5VmP39tZjDBccuDAcgn1BdZr5Mdebvitmto86MisuA1BqQwuoJhlh3AmYlsbBea1TnsR-MHhM3sehRU5eNG4MGBSeoTBR0_KfE-MP123d0s-5leuYPJcelCOu7ajtm5zOrIWerd5dFObbI6uLbQyVLNUPR0g4laWI_ALDIhtUC3cbT4xSaZ2vRe3inJz5HA6x5AresY68HrxF3ogoPmOE5Ii6pnbrVdsasJdKc_heevVrfQTC6YiBcQmAUKxcM49hNAkbZym80oMtOfUHoeUKkuzi24Cr5DF-q1rHdWfZ2WQ6i8xkJ1j6nfXWslLnHjcCizPpLF8Rp_Lk2OkBuSBHAAYbK1Ch52ZxRci9atwee25QOUhr2Ugq7GsGXANw6wkZ1d5rE5yWC56jhA-nBaPbNfwFldJJ8_oBPU_bvI3f93QsNmdi-r6Szszipz_8YuJwF_iUlpVknTx6sGQrM685IDSDob1h_ZFxaxCS1DT33LkkMvnb5hXCpvSG6iWr0q_5lcBVqQzWr1N0dwr24y4VZBvSOdHKtgeNlKPyQbG_2em0COCoVMDZ9wIpFgwv65jS-sSTfnAromHOsSAcZVe-l_DFwnbdrmo6qPm2E-r6gnTlp4cIcuCyE07v07ocadi4hrq9mB9eApbfVA5lLayvsqNqKlNp5x_OSGPoI-KiAbkO3ZkHuXG2fl5qeIsleSAf-Eis9LtfPHbYgyqqzfnAfWjZrLQy7XGMqgwiCuXfgVyRx96_yWdQn_GCo9Eo9uxu3rWim3s5dmtNa6dCZgFB3cQC554Fh5TrBUCuHFSC1M4z2IAr-slPLxqSeOgwFElxqbnA_kn5sHKUIGgu4VPeIC06t-wJw10jWOyRY0HjBaC2BbYXGmLZAwyJ_yGGY8vunhUPdTQ7yIuZFjmfkL7pqSTN9e3G0TT9fUI8DAUIRoyxaJtxyn0qnnNHmY66t8gAG578cXGys_I8UI1JDulOXWsH3kQUZGBcXPS47TuoliGlzDMB2ZNoAz_yEZ8u95wahfMuOFrOrRwO5WI2HgBtJrrFddz3WsPnVwU_xIBRBZC-_rxExgCBECbiixUI3kpqFwhUc9QITU_zw-7-eZtQWSZem652-KUOs1KMHcl7yVTPCzZ3aTWx5VfKwa6LO2EIKdYy22K32yBQbK-srMmepQvhxXuFuO6QvgkwBZr1Iy4PJNuaAOG1HA8UEtozLktW2ASs0XS6QPeBbWrcODXzzHEk5e-3Pa9VLf7fPFeBz170NNRW6BwBcWH0pIzh9UjTeTSUBMwwzNuo8Y"
+      },
+      {
+        "id": "msg_0bf5bf4fa769d1f9016b1814a3671887d284849d6dc6bc236f",
+        "content": [
+          {
+            "annotations": [],
+            "text": "{\"dimensions\":[1,1,1,1],\"rationale\":\"The fix validates the root and `web_search` directly in `from_yaml`, distinguishing null from falsey non-mappings without new dependencies. Structural errors name the path, location, expected mapping, and actual type without echoing the value. Offline tests cover explicit rejection, automatic warning and fallback, valid empty configurations, precedence, and environment-only credentials. Public signatures are unchanged, and all 16 probes and baseline contracts passed.\"}",
+            "type": "output_text",
+            "logprobs": []
+          }
+        ],
+        "role": "assistant",
+        "status": "completed",
+        "type": "message",
+        "phase": "final_answer"
+      }
+    ],
+    "parallel_tool_calls": true,
+    "temperature": 1.0,
+    "tool_choice": "auto",
+    "tools": [],
+    "top_p": 1.0,
+    "background": false,
+    "completed_at": 1796740261.0,
+    "image": {
+      "context_compression": "disabled"
+    },
+    "input_transformations": [],
+    "max_output_tokens": 5000,
+    "prompt_cache_retention": "24h",
+    "reasoning": {
+      "context": "all_turns",
+      "effort": "medium",
+      "mode": "standard"
+    },
+    "service_tier": "default",
+    "status": "completed",
+    "text": {
+      "format": {
+        "name": "grade",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "dimensions": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "minItems": 4,
+              "maxItems": 4
+            },
+            "rationale": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "dimensions",
+            "rationale"
+          ],
+          "additionalProperties": false
+        },
+        "type": "json_schema",
+        "strict": true
+      },
+      "verbosity": "medium"
+    },
+    "tool_usage": {
+      "image_gen": {
+        "input_tokens": 0,
+        "input_tokens_details": {
+          "image_tokens": 0,
+          "text_tokens": 0
+        },
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "output_tokens_details": {
+          "image_tokens": 0,
+          "text_tokens": 0
+        }
+      },
+      "web_search": {
+        "num_requests": 0
+      }
+    },
+    "top_logprobs": 0,
+    "truncation": "disabled",
+    "usage": {
+      "input_tokens": 5105,
+      "input_tokens_details": {
+        "cache_write_tokens": 5102,
+        "cached_tokens": 0,
+        "cache_write_tokens_details": {
+          "ttl_12h_tokens": 0,
+          "ttl_30m_tokens": 5102
+        }
+      },
+      "output_tokens": 195,
+      "output_tokens_details": {
+        "reasoning_tokens": 86
+      },
+      "total_tokens": 5300
+    },
+    "billing": {
+      "payer": "developer"
+    },
+    "frequency_penalty": 0.0,
+    "presence_penalty": 0.0,
+    "store": false
+  }
+}

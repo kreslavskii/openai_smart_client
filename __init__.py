@@ -1,8 +1,5 @@
 """Universal module for working with OpenAI API.
 
-⚠️ FOR AI AGENTS: Before using the module, read the file `00_AGENT_INSTRUCTIONS.md`
-   in the module directory. It contains complete documentation for automatic use.
-
 This module provides a convenient interface for calling OpenAI models
 with support for automatic model selection, Web Search, structured outputs,
 and other API capabilities.

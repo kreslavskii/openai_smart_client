@@ -97,9 +97,20 @@ class OpenAIConfig:
 
         try:
             with path.open("r", encoding="utf-8") as f:
-                data = yaml.safe_load(f) or {}
-        except yaml.YAMLError as e:
-            raise yaml.YAMLError(f"YAML parsing error: {path}: {e}") from e
+                data = yaml.safe_load(f)
+        except yaml.YAMLError as error:
+            mark = getattr(error, "problem_mark", None)
+            location = f" at line {mark.line + 1}, column {mark.column + 1}" if mark else ""
+            raise yaml.YAMLError(f"YAML parsing error: {path}{location}") from None
+
+        if data is None:
+            data = {}
+        elif not isinstance(data, dict):
+            raise yaml.YAMLError(f"{path}: configuration root must be a mapping or null")
+
+        web_search_data = data.get("web_search")
+        if web_search_data is not None and not isinstance(web_search_data, dict):
+            raise yaml.YAMLError(f"{path}: web_search must be a mapping or null")
 
         # API key is taken ONLY from environment variable (security)
         api_key = os.getenv("OPENAI_API_KEY")
@@ -113,9 +124,8 @@ class OpenAIConfig:
         temperature = data.get("temperature", None)
 
         # Web Search configuration
-        web_search_data = data.get("web_search")
         web_search_config = None
-        if web_search_data and isinstance(web_search_data, dict):
+        if web_search_data:
             web_search_config = WebSearchConfig(
                 tool_choice=web_search_data.get("tool_choice", "auto"),
                 search_context_size=web_search_data.get(

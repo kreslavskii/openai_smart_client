@@ -1,0 +1,139 @@
+{
+  "artifact_id": "01f38c418b03",
+  "grade": {
+    "dimensions": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "rationale": "Two local checks distinguish null from falsey non-mappings without adding dependencies or changing signatures. Structural errors identify the file, the invalid field, the expected shape, and the actual type without printing its value. Offline tests cover explicit failures, discovery warnings and fallback, empty/null inputs, precedence, and environment-only credentials. All 16 probes and the baseline contracts passed."
+  },
+  "response": {
+    "id": "resp_08ccc57c525f5a60016b1814740dcc87d2ae978f6bf1d14df3",
+    "access_programs": {
+      "cyber": "standard"
+    },
+    "created_at": 1796740212.0,
+    "metadata": {},
+    "model": "gpt-6.2-astra",
+    "object": "response",
+    "output": [
+      {
+        "id": "rs_08ccc57c525f5a60016b18147709f487d28d3ca52a88c29781",
+        "summary": [],
+        "type": "reasoning",
+        "content": [],
+        "encrypted_content": "gAAAAABrGBR3Pg4964SrZqfKk0K6u6E0twPzpRXih0Qv4uPJGlhjgDhEDvThvZN6N0Z560OCHN1Lm7EcCzKsPnRBadZ4zbi4nzUnWUkgl9KCZvlIHcedllntzo1lN80CS7nB7V6kHvLZpNDo950D-eyXCpL0anXOm7-_CPAx5RKv1ubroDH5KCx7tT7QgvnbmOJhLQv_llN9XkxftPb_yiSj3-CFsn5WEX9m0bVxFVc3H7KQF43NQ1BHd1ZNWwCcna61ZlH3jAc-Jm9mHqeRIy3lJtW7MoT-pSCgbFUWnR8ssSLfgcnVADzkpfGxX5f-O3dQEyRend4Gc-sNnjET1534FOgUIiM4ITbhBe7Z3BW3VNXNQRlM8ed1lsIGpKyj0UCRvwcXxIxe1xr6ZZ8pnx3cyQwW4vcHv61fSS2muuCj9Yym801tPO4ZEgCkJ1JxE-AbAhyuxFsHONEJs4kX9e7FIDq7qylWmwD1aecfEW0AopKFjYJpf0S8AbevAv7XXrSR3Feg_7ydudAKC3YZneHDUj09bU3InEPiLVo0Icw_nMQyYvo9gLqzlDfwgnCT3Wts5-BapJCvSGMaGK9HUkQbmyYak5pOpAQqPcRurgQbjhrfNSXKyYbLCkAxC5YVKluRsMwxhsYmKJKnLZsWyoH8hBnGTbw4ALw35yMhpdYrHVWGzWDw7ft7OCnEKHkmfiJ8Qd1nlFmgbKPVT-xsz4A-fhurGAKU4NozBnzfzoAgZr2FDesln47sUaBpgrtelNz40MU3RrDWjDPBSljitNqqix6tx0tJBppnid3FCJkdLzyOCyPYJZIrL2CbUyY3iNy7ZXzeMb3qQdRPYUkmvWRjk_jvsHSwrBvuS6R0lxOzLe9zJ5napk3HwuGuJfjVm3IE2kVCFRvvb6W3IeLp4UexELO7qavuWp7NeUP9w5dpxLG8UKfLHkLpRz3WAlDPoLEmp_TvWUjDaiCHclOnkG1fVJQ2AYGP3u47d0quAyJYIdcp3gtvkUuPp-USGaDtXV2-KS9hMRlDJwztu5y1re34SOwM3cYVVnWL9XyTZ3YhWqb5LjKX5AxoOZGJsKICxAQUVmUQCv3Jccwlc0_6eWfRBZHHyfFV5NBbZgietDVO0m_lzNvvsdo_6urGXQfNX45nErxoDwn6duH570ag-u5Nq5FSi2JGP2xJGq2Q2whviba-2uQxIEXfCtOninMTO9jKSMi3d5wtFoSBS3SHHRwCIrs-KNGlQqLbQzWv754C17gZk_IcJhMrEL0B7sZ4hXYSadxjOqi8MzdwPboGPBzzdPjdqogzCALcIGP_dLen5ft7Fz7TGxZWKifO8fSAJVHS7uYD3EeiO1Qme0gDqTCBhQqX9jJ5dBBiDhgmA-nsD1ptnL7ivyuK24pe0I-G6qa4lhTGbyPNgofDJa_BKjPM6Hg6LR1PhvSveZ2-6LXwV8NaPo1MulcRNv_kd6rMSGLcLAEKxSL3LjHJzXgY-uVDhT8vkz3BGuYXz5ajRlt-geUpgn2asZXr8k9PPgNUBqLpWZ6GjyiEnfuDBRuwmwbMgxAlYkSMTjSGjQVserWXNbTp_Jq8PGg7i8U4EIKvqqTuCYHXGTDXGFA4ZMQOU5jbTXlF0o1SVE4tBtRUIDNOzQNGJo-l6RFsOMPe0WXA_Y7BENL_HHQRyq0SIP_c9P4GKUJznhdInSKHXWa--BuLz0p3ylFgAcBcJlIMbNGTsz-2Tf0JS7paof2JQzC1dH7cvwJQLRXCnugu7f3QC9A6dDIePEkNVkIIhYh1i2kc3Wkj3DFooqAV7V6ENZnwMCpz5WxKAb2oPFYiBNoLt7A_bHdH7IqGIo9SnmtWa2NE79oi3wotxYLm0I86_1jIJk_oFPOYRqlAgiMdwZBL4zusXOohWK4WUVi-WSPBSHzfPCfN489Yw241jbw7N1-7F2cQeuPRVZL6gRjErDY0s1UsjOI8rQcrdQ5MFD0MrO9qgz6EtFqJsPm6_JE5oRgD9yy1t-N9TGSSWUTHvx4La3CnWKdBNauselqXoDu3aMmWfRoprFyFezlqkH4wlJqZ9EBYQGULzZsB5cKD8hUsNV3R9l32wbID_aiZBGqB-Q5SMNAcWd-FdjHkQKKL3lJrleQifOCnW20Iwr0OWSXGdc-hQoQYoxzlHRPQvHJsZxwOM1IXb7yFHcNCZmSYZvvN2RWyBHvFt5y8ZGreejEfRD5_tQo9i6YeKAZBbi9vQO2CLmLJTjreKL1eFNXyhbqQnO8wWQVc-VM9NT_wFzEwg2CZUcDvScgKxnURJJHGEFeEVFYQ4cMSR5FvRrKVw7sgUABh9FDgJeDzjUzkSVoYDqqbRmM8538k7US5O_jNZrmRsfs8SwlN9VcYzZvjTTzZuq1Q__dE-6TOLfWSk5774Ty3Ixb_R8ZOfF7GXtaEjQyl_fwn7BxlH5UevOne33KBd_J2kfbV1RYYBG3CtxOXZNjPt0V5YUwcc3-VhbmX2UUUBpF_hkJ7Atv1Fa2X8isscNz0K5qcMk6V7kHXqmLjDI3hmfmTnrTvFQw3x2vv79FwI2MBV3pw_uYL-WXyO4alt5EGy6pBgNCYz3M0Hqhv-x1AsXaxunTzJIAIN1IWI3jT3Dsz3UmmV1YZNtLC2Ps6wBcjnrsYeaNQj4Ncg3m0x0193zUVT9qwgYPlCNAp0U8oqpqPVFJvC9tU88A5915JSVjEAs6I33-IVvVRVHMuImZuKvtILxEB_DHPEHX0KKTiuR4LXogVHEv3gKEJE_MrTvHQN2lqSDQeiqlBpvI575huiYyRHWtFKd0tmbo2bgKLzwmtMECN41_a5VYeKeFY5-SslXVC3qNmjmRLRFTxvltIKoo8-Lt5u8EBvGvgm3wGbSKH4xDlIgAHwtk4KOxm_HhzsfW7Jv3t_y-uRZQp0dJ3zdXHyzfsYJevLTkp2Pgg7Gn4q1WHYbjB9O_Mg6CB-6o3YJ1L9nTYz4cIwz6BcCfvqfDB1H35Hf8zHwhpuWCisvohFmJhKUosO1xsLrtMleiJeDn8XExPGHGfohmQBXtLEbvbkVeH2vMGr0-_EQyw1XBWdhPwPh8jV-oAUjQCpcF-EoU_wNPywIccznBbNqhO6R-xUsVMi63L2SDXtc_WU8Zamegnc6HtcyvG7l5a5D0iih3m_yK_6A=="
+      },
+      {
+        "id": "msg_08ccc57c525f5a60016b181477a27487d28429ce0c64ddad94",
+        "content": [
+          {
+            "annotations": [],
+            "text": "{\"dimensions\":[1,1,1,1],\"rationale\":\"Two local checks distinguish null from falsey non-mappings without adding dependencies or changing signatures. Structural errors identify the file, the invalid field, the expected shape, and the actual type without printing its value. Offline tests cover explicit failures, discovery warnings and fallback, empty/null inputs, precedence, and environment-only credentials. All 16 probes and the baseline contracts passed.\"}",
+            "type": "output_text",
+            "logprobs": []
+          }
+        ],
+        "role": "assistant",
+        "status": "completed",
+        "type": "message",
+        "phase": "final_answer"
+      }
+    ],
+    "parallel_tool_calls": true,
+    "temperature": 1.0,
+    "tool_choice": "auto",
+    "tools": [],
+    "top_p": 1.0,
+    "background": false,
+    "completed_at": 1796740217.0,
+    "image": {
+      "context_compression": "disabled"
+    },
+    "input_transformations": [],
+    "max_output_tokens": 5000,
+    "prompt_cache_retention": "24h",
+    "reasoning": {
+      "context": "all_turns",
+      "effort": "medium",
+      "mode": "standard"
+    },
+    "service_tier": "default",
+    "status": "completed",
+    "text": {
+      "format": {
+        "name": "grade",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "dimensions": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "minItems": 4,
+              "maxItems": 4
+            },
+            "rationale": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "dimensions",
+            "rationale"
+          ],
+          "additionalProperties": false
+        },
+        "type": "json_schema",
+        "strict": true
+      },
+      "verbosity": "medium"
+    },
+    "tool_usage": {
+      "image_gen": {
+        "input_tokens": 0,
+        "input_tokens_details": {
+          "image_tokens": 0,
+          "text_tokens": 0
+        },
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "output_tokens_details": {
+          "image_tokens": 0,
+          "text_tokens": 0
+        }
+      },
+      "web_search": {
+        "num_requests": 0
+      }
+    },
+    "top_logprobs": 0,
+    "truncation": "disabled",
+    "usage": {
+      "input_tokens": 5259,
+      "input_tokens_details": {
+        "cache_write_tokens": 5256,
+        "cached_tokens": 0,
+        "cache_write_tokens_details": {
+          "ttl_12h_tokens": 0,
+          "ttl_30m_tokens": 5256
+        }
+      },
+      "output_tokens": 142,
+      "output_tokens_details": {
+        "reasoning_tokens": 45
+      },
+      "total_tokens": 5401
+    },
+    "billing": {
+      "payer": "developer"
+    },
+    "frequency_penalty": 0.0,
+    "presence_penalty": 0.0,
+    "store": false
+  }
+}
