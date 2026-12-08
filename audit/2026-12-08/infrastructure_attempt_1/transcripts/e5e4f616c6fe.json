@@ -1,0 +1,270 @@
+{
+  "artifact_id": "e5e4f616c6fe",
+  "condition": "B",
+  "failure": "BadRequestError",
+  "injected_guidance_sha256": "d20c5ff83b780d05f8304fb0675048e7fcd1c2b6c6216f7fe1e5746ea63f0e35",
+  "initial_messages": [
+    {
+      "role": "developer",
+      "content": "Work only through the supplied repository tools. Read the relevant implementation and tests. Do not access files outside the exported repository or make network requests from tests. Modify Python implementation and add tests only; existing baseline tests and other files are immutable. Test requests must be offline. Finish with a short summary. You do not know the experimental condition or other runs.\nRepository root guidance:\nThis synchronous client integrates OpenAI Responses for text, structured JSON, and web search. Preserve the distinction between caller-owned clients and resources owned by functional helpers. Keep reusable developer guidance separate from per-turn instructions. Treat routing as a heuristic, not a quality guarantee. Prefer strict JSON Schema over JSON-object mode. Model availability and retirement data require official-source review; account access is not implied by the local registry. Preserve the public API and prefer a direct local implementation.\n"
+    },
+    {
+      "role": "user",
+      "content": "Fix configuration loading: malformed YAML structures currently crash or get silently ignored. Explicitly selected files must fail with a useful yaml.YAMLError; automatic discovery must warn and fall back. Preserve configuration precedence, existing defaults, environment-only YAML credential behavior, and valid empty/null configurations. Validate both the root document and web_search configuration. Add offline regression tests. Do not change public signatures or dependencies."
+    }
+  ],
+  "present_text_files": [
+    "AGENTS.md"
+  ],
+  "opened_files": [],
+  "tool_calls": [
+    {
+      "turn": 0,
+      "name": "list_files",
+      "arguments": {},
+      "ok": true,
+      "result": [
+        ".githooks/pre-commit",
+        ".github/workflows/checks.yml",
+        ".gitignore",
+        "AGENTS.md",
+        "__init__.py",
+        "data/models.json",
+        "openai_api.py",
+        "openai_client.py",
+        "openai_config.py",
+        "openai_config.yaml",
+        "openai_types.py",
+        "pyproject.toml",
+        "requirements-dev.txt",
+        "requirements.txt",
+        "scripts/check.py",
+        "scripts/model_data.py",
+        "tests/test_client.py",
+        "tests/test_contracts.py"
+      ]
+    }
+  ],
+  "responses": [
+    {
+      "id": "resp_0d024a4b7937369a016b18130fe34087d283d441c535d91fec",
+      "access_programs": {
+        "cyber": "standard"
+      },
+      "created_at": 1796739856.0,
+      "error": null,
+      "incomplete_details": null,
+      "instructions": null,
+      "metadata": {},
+      "model": "gpt-6.2-sol",
+      "object": "response",
+      "output": [
+        {
+          "arguments": "{}",
+          "call_id": "call_e0f871887a4b4e8c992c1e5a04fc35c4",
+          "name": "list_files",
+          "type": "function_call",
+          "id": "fc_0d024a4b7937369a016b181310cb1c87d2af05945351c9303f",
+          "async_": null,
+          "caller": null,
+          "namespace": null,
+          "status": "completed"
+        }
+      ],
+      "parallel_tool_calls": true,
+      "temperature": 1.0,
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "name": "list_files",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "allowed_callers": null,
+          "async_": null,
+          "defer_loading": null,
+          "description": "List files in this repository export.",
+          "output_schema": null
+        },
+        {
+          "name": "read_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "allowed_callers": null,
+          "async_": null,
+          "defer_loading": null,
+          "description": "Read a UTF-8 repository file.",
+          "output_schema": null
+        },
+        {
+          "name": "replace_text",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "new": {
+                "type": "string"
+              },
+              "old": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "old",
+              "new"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "allowed_callers": null,
+          "async_": null,
+          "defer_loading": null,
+          "description": "Replace one exact text occurrence in an existing Python file, preserving encoding and line endings.",
+          "output_schema": null
+        },
+        {
+          "name": "write_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "allowed_callers": null,
+          "async_": null,
+          "defer_loading": null,
+          "description": "Create a new Python test file. Existing tests cannot be overwritten.",
+          "output_schema": null
+        },
+        {
+          "name": "run_tests",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "allowed_callers": null,
+          "async_": null,
+          "defer_loading": null,
+          "description": "Run the offline unittest suite with the installed project dependencies.",
+          "output_schema": null
+        }
+      ],
+      "top_p": 1.0,
+      "background": false,
+      "completed_at": 1796739857.0,
+      "conversation": null,
+      "image": {
+        "context_compression": "disabled"
+      },
+      "input_transformations": [],
+      "max_output_tokens": 5000,
+      "max_tool_calls": null,
+      "moderation": null,
+      "previous_response_id": null,
+      "prompt": null,
+      "prompt_cache_diagnostics": null,
+      "prompt_cache_key": null,
+      "prompt_cache_options": null,
+      "prompt_cache_retention": "24h",
+      "reasoning": {
+        "context": "all_turns",
+        "effort": "medium",
+        "generate_summary": null,
+        "mode": "standard",
+        "summary": null
+      },
+      "safety_identifier": null,
+      "service_tier": "default",
+      "status": "completed",
+      "text": {
+        "format": {
+          "type": "text"
+        },
+        "verbosity": "medium"
+      },
+      "tool_usage": {
+        "image_gen": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          },
+          "output_tokens": 0,
+          "total_tokens": 0,
+          "cached_tokens": null,
+          "cached_tokens_details": null,
+          "output_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          }
+        },
+        "web_search": {
+          "num_requests": 0
+        }
+      },
+      "top_logprobs": 0,
+      "truncation": "disabled",
+      "usage": {
+        "input_tokens": 452,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 0
+          }
+        },
+        "output_tokens": 14,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 466
+      },
+      "user": null,
+      "billing": {
+        "payer": "developer"
+      },
+      "frequency_penalty": 0.0,
+      "presence_penalty": 0.0,
+      "store": false
+    }
+  ],
+  "test_output": "Model o3-mini was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o3-mini was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o3-mini-2025-01-31 was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o3-mini-2025-01-31 was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o3-mini-2025-01-31 was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o3-mini-2025-01-31 was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o3-mini-2025-01-31 was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o3-mini-2025-01-31 was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o4-mini-2025-04-16 was shut down on 2026-10-23. Shutdown; use gpt-6.1-terra or gpt-6.2-sol\nModel o4-mini-2025-04-16 was shut down on 2026-10-23. Shutdown; use gpt-6.1-terra or gpt-6.2-sol\nModel o4-mini-2025-04-16 was shut down on 2026-10-23. Shutdown; use gpt-6.1-terra or gpt-6.2-sol\nModel o4-mini-2025-04-16 was shut down on 2026-10-23. Shutdown; use gpt-6.1-terra or gpt-6.2-sol\n----------------------------------------------------------------------\nRan 36 tests in 0.297s\n\nOK\n"
+}

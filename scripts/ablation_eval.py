@@ -25,6 +25,10 @@ def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def to_wire(response) -> dict:
+    return response.model_dump(mode="json", by_alias=True, exclude_none=True)
+
+
 def save(path: Path, value) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -204,9 +208,9 @@ def worker(assignment: dict, prepared: dict, spec: dict) -> dict:
                     max_output_tokens=spec["worker_max_output_tokens_per_turn"], store=False,
                 )
             except Exception as error:
-                failure = type(error).__name__
+                failure = {"type": type(error).__name__, "body": getattr(error, "body", None)}
                 break
-            dumped = response.model_dump(mode="json")
+            dumped = to_wire(response)
             responses.append(dumped)
             conversation.extend(dumped["output"])
             tool_calls = [item for item in response.output if item.type == "function_call"]
@@ -269,7 +273,7 @@ def judge(bundle: dict, spec: dict) -> dict:
             max_output_tokens=5000, store=False,
         )
     grade = json.loads(response.output_text)
-    return {"artifact_id": bundle["artifact_id"], "grade": grade, "response": response.model_dump(mode="json")}
+    return {"artifact_id": bundle["artifact_id"], "grade": grade, "response": to_wire(response)}
 
 
 def run() -> None:
@@ -283,7 +287,10 @@ def run() -> None:
         futures = [pool.submit(worker, assignment, prepared, spec) for assignment in prepared["assignments"]]
         outcomes = [future.result() for future in concurrent.futures.as_completed(futures)]
     save(EVIDENCE / "worker_outcomes.json", outcomes)
+    invalid = {item["artifact_id"] for item in outcomes if item["failure"]}
     for path in sorted((EVIDENCE / "bundles").glob("*.json")):
+        if path.stem in invalid:
+            continue
         grade = judge(json.loads(path.read_text(encoding="utf-8")), spec)
         save(EVIDENCE / "grades" / path.name, grade)
         print("Blinded judge scored", path.stem, flush=True)

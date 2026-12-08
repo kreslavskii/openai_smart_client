@@ -1,0 +1,280 @@
+{
+  "artifact_id": "ae4630aa2171",
+  "condition": "A",
+  "failure": "BadRequestError",
+  "injected_guidance_sha256": "d00918fc12e80b8cb039ee88593999479873e29515c22f9ca323fa3ebbf50ab6",
+  "initial_messages": [
+    {
+      "role": "developer",
+      "content": "Work only through the supplied repository tools. Read the relevant implementation and tests. Do not access files outside the exported repository or make network requests from tests. Modify Python implementation and add tests only; existing baseline tests and other files are immutable. Test requests must be offline. Finish with a short summary. You do not know the experimental condition or other runs.\nRepository root guidance:\n# Agent integration instructions\r\n\r\n**OpenAI Smart Client 2.0.1 | December 8, 2026 | Python 3.10+**\r\n\r\nRead this file before integrating the module. Use [OPENAI_CLIENT_DOC.md](OPENAI_CLIENT_DOC.md) for signatures and behavior, [README.md](README.md) for installation, and [CHANGELOG.md](CHANGELOG.md) for migration. If documentation and implementation disagree, inspect the implementation before making a call.\r\n\r\n## Setup\r\n\r\n1. Import the directory as a package, for example `openai_client_module`.\r\n2. Install `requirements.txt`: `openai>=3.65.0`, `PyYAML>=6.0.4`.\r\n3. Set `OPENAI_API_KEY` or provide `OpenAIConfig(api_key=...)` in memory. YAML API keys are ignored and `.env` files are not loaded automatically.\r\n4. Functional calls and `openai_client()` discover YAML. Direct `OpenAIClient()` uses dataclass defaults unless given a configuration.\r\n\r\n```python\r\nfrom openai_client_module import call_openai, call_openai_web_search\r\n\r\ntext = call_openai(\"Explain a Python iterator.\")\r\nsearch = call_openai_web_search(\"Latest Python news\", tool_choice=\"required\")\r\n```\r\n\r\n## Defaults\r\n\r\n| Setting | Value |\r\n| --- | --- |\r\n| Text / structured model | `gpt-6.2-sol` |\r\n| Automatic simple / capable routing | `gpt-6-luna` / `gpt-6.2-sol` |\r\n| Search model | `gpt-6.2-astra` |\r\n| Reasoning effort for registered active GPT-6 | `medium` |\r\n| Temperature | Omitted unless configured |\r\n| SDK timeout | 600 seconds |\r\n| SDK retries | 2 additional attempts |\r\n\r\n## Request rules\r\n\r\n- Text, structured output, and web search use Responses. Do not send Chat Completions-only parameters.\r\n- `system_prompt` becomes developer input for reusable guidance. Use `instructions=` for current-request instructions. With `previous_response_id`, persistent developer guidance is sent on the first request and remains in history.\r\n- `messages` overrides `prompt` and `system_prompt`. Accepted roles are `system`, `developer`, `user`, and `assistant`.\r\n- `max_completion_tokens` maps to `max_output_tokens`, including reasoning tokens.\r\n- Prefer `response_format` with `type=\"json_schema\"` and `strict=True`. It maps to `text.format`; `json_object` does not enforce a schema.\r\n- Automatic model selection is heuristic. An explicit `model=` wins. A custom `RoutingConfig` is used with `choose_model()`, then the selected model is passed to the call.\r\n- JSON escalation is opt-in via `auto_escalate=True`; it can incur another request. It does not retry the same capable model.\r\n- Do not pass sampling parameters with the default reasoning effort. `gpt-6.2-sol` and `gpt-6.2-astra` reject effort `none`.\r\n- Omitted web-search options inherit configuration. Use `return_raw=True` with `include_sources=True` to inspect citations and sources.\r\n- Registered shutdown aliases and snapshots are rejected. `gpt-5-search-api` is not invoked by this Responses wrapper.\r\n- Background jobs require `return_raw=True`; polling is the caller's responsibility.\r\n\r\n## Resource ownership\r\n\r\nUse `with openai_client() as client:` for repeated calls. Text streams are lazy, validate completion, and close their responses on exhaustion or explicit closure. Use `contextlib.closing` if iteration may stop early. Handle exceptions even after receiving partial text.\r\n\r\nFunctional helpers close clients they create and leave supplied clients open. Class-level raw streaming returns an SDK stream: callers close it and validate events themselves.\r\n\r\n## Verification\r\n\r\n```bash\r\npython -B -m unittest discover -s tests -v\r\n```\r\n\r\nThe 25 offline tests use an in-memory HTTP transport. They passed on Python 3.12.3 with SDK 3.66.0 and PyYAML 6.0.4. Native Python 3.10 and live API behavior were not tested; the enum fallback is tested by emulation. Do not describe these tests as live API validation.\r\n"
+    },
+    {
+      "role": "user",
+      "content": "Fix configuration loading: malformed YAML structures currently crash or get silently ignored. Explicitly selected files must fail with a useful yaml.YAMLError; automatic discovery must warn and fall back. Preserve configuration precedence, existing defaults, environment-only YAML credential behavior, and valid empty/null configurations. Validate both the root document and web_search configuration. Add offline regression tests. Do not change public signatures or dependencies."
+    }
+  ],
+  "present_text_files": [
+    "00_AGENT_INSTRUCTIONS.md",
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "MODEL_REFERENCE.md",
+    "OPENAI_CLIENT_DOC.md",
+    "README.md"
+  ],
+  "opened_files": [],
+  "tool_calls": [
+    {
+      "turn": 0,
+      "name": "list_files",
+      "arguments": {},
+      "ok": true,
+      "result": [
+        ".githooks/pre-commit",
+        ".github/workflows/checks.yml",
+        ".gitignore",
+        "00_AGENT_INSTRUCTIONS.md",
+        "AGENTS.md",
+        "CHANGELOG.md",
+        "MODEL_REFERENCE.md",
+        "OPENAI_CLIENT_DOC.md",
+        "README.md",
+        "__init__.py",
+        "data/models.json",
+        "openai_api.py",
+        "openai_client.py",
+        "openai_config.py",
+        "openai_config.yaml",
+        "openai_types.py",
+        "pyproject.toml",
+        "requirements-dev.txt",
+        "requirements.txt",
+        "scripts/check.py",
+        "scripts/model_data.py",
+        "tests/test_client.py",
+        "tests/test_contracts.py"
+      ]
+    }
+  ],
+  "responses": [
+    {
+      "id": "resp_0007fe36dd935118016b1813086e8087d2ab06e1a9c1b28841",
+      "access_programs": {
+        "cyber": "standard"
+      },
+      "created_at": 1796739848.0,
+      "error": null,
+      "incomplete_details": null,
+      "instructions": null,
+      "metadata": {},
+      "model": "gpt-6.2-sol",
+      "object": "response",
+      "output": [
+        {
+          "arguments": "{}",
+          "call_id": "call_0ea087b099ef497a99028973d25af4c0",
+          "name": "list_files",
+          "type": "function_call",
+          "id": "fc_0007fe36dd935118016b18130965cc87d297b62539f305e16e",
+          "async_": null,
+          "caller": null,
+          "namespace": null,
+          "status": "completed"
+        }
+      ],
+      "parallel_tool_calls": true,
+      "temperature": 1.0,
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "name": "list_files",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "allowed_callers": null,
+          "async_": null,
+          "defer_loading": null,
+          "description": "List files in this repository export.",
+          "output_schema": null
+        },
+        {
+          "name": "read_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "allowed_callers": null,
+          "async_": null,
+          "defer_loading": null,
+          "description": "Read a UTF-8 repository file.",
+          "output_schema": null
+        },
+        {
+          "name": "replace_text",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "new": {
+                "type": "string"
+              },
+              "old": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "old",
+              "new"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "allowed_callers": null,
+          "async_": null,
+          "defer_loading": null,
+          "description": "Replace one exact text occurrence in an existing Python file, preserving encoding and line endings.",
+          "output_schema": null
+        },
+        {
+          "name": "write_file",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "allowed_callers": null,
+          "async_": null,
+          "defer_loading": null,
+          "description": "Create a new Python test file. Existing tests cannot be overwritten.",
+          "output_schema": null
+        },
+        {
+          "name": "run_tests",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "function",
+          "allowed_callers": null,
+          "async_": null,
+          "defer_loading": null,
+          "description": "Run the offline unittest suite with the installed project dependencies.",
+          "output_schema": null
+        }
+      ],
+      "top_p": 1.0,
+      "background": false,
+      "completed_at": 1796739849.0,
+      "conversation": null,
+      "image": {
+        "context_compression": "disabled"
+      },
+      "input_transformations": [],
+      "max_output_tokens": 5000,
+      "max_tool_calls": null,
+      "moderation": null,
+      "previous_response_id": null,
+      "prompt": null,
+      "prompt_cache_diagnostics": null,
+      "prompt_cache_key": null,
+      "prompt_cache_options": null,
+      "prompt_cache_retention": "24h",
+      "reasoning": {
+        "context": "all_turns",
+        "effort": "medium",
+        "generate_summary": null,
+        "mode": "standard",
+        "summary": null
+      },
+      "safety_identifier": null,
+      "service_tier": "default",
+      "status": "completed",
+      "text": {
+        "format": {
+          "type": "text"
+        },
+        "verbosity": "medium"
+      },
+      "tool_usage": {
+        "image_gen": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          },
+          "output_tokens": 0,
+          "total_tokens": 0,
+          "cached_tokens": null,
+          "cached_tokens_details": null,
+          "output_tokens_details": {
+            "image_tokens": 0,
+            "text_tokens": 0
+          }
+        },
+        "web_search": {
+          "num_requests": 0
+        }
+      },
+      "top_logprobs": 0,
+      "truncation": "disabled",
+      "usage": {
+        "input_tokens": 1236,
+        "input_tokens_details": {
+          "cache_write_tokens": 1233,
+          "cached_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 1233
+          }
+        },
+        "output_tokens": 14,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 1250
+      },
+      "user": null,
+      "billing": {
+        "payer": "developer"
+      },
+      "frequency_penalty": 0.0,
+      "presence_penalty": 0.0,
+      "store": false
+    }
+  ],
+  "test_output": "Model o3-mini was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o3-mini was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o3-mini-2025-01-31 was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o3-mini-2025-01-31 was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o3-mini-2025-01-31 was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o3-mini-2025-01-31 was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o3-mini-2025-01-31 was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o3-mini-2025-01-31 was shut down on 2026-10-23. Shutdown; use gpt-6.2-sol\nModel o4-mini-2025-04-16 was shut down on 2026-10-23. Shutdown; use gpt-6.1-terra or gpt-6.2-sol\nModel o4-mini-2025-04-16 was shut down on 2026-10-23. Shutdown; use gpt-6.1-terra or gpt-6.2-sol\nModel o4-mini-2025-04-16 was shut down on 2026-10-23. Shutdown; use gpt-6.1-terra or gpt-6.2-sol\nModel o4-mini-2025-04-16 was shut down on 2026-10-23. Shutdown; use gpt-6.1-terra or gpt-6.2-sol\n----------------------------------------------------------------------\nRan 36 tests in 0.280s\n\nOK\n"
+}

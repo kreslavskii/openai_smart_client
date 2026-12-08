@@ -1,0 +1,56 @@
+[
+  {
+    "artifact_id": "ae4630aa2171",
+    "condition": "A",
+    "failure": "BadRequestError",
+    "automatic_score": 6
+  },
+  {
+    "artifact_id": "63ffccc601fd",
+    "condition": "B",
+    "failure": "BadRequestError",
+    "automatic_score": 6
+  },
+  {
+    "artifact_id": "0604a2e0619f",
+    "condition": "C",
+    "failure": "BadRequestError",
+    "automatic_score": 6
+  },
+  {
+    "artifact_id": "2accf03638e5",
+    "condition": "B",
+    "failure": "BadRequestError",
+    "automatic_score": 6
+  },
+  {
+    "artifact_id": "a465909cac82",
+    "condition": "C",
+    "failure": "BadRequestError",
+    "automatic_score": 6
+  },
+  {
+    "artifact_id": "b411100621d3",
+    "condition": "A",
+    "failure": "BadRequestError",
+    "automatic_score": 6
+  },
+  {
+    "artifact_id": "e5e4f616c6fe",
+    "condition": "B",
+    "failure": "BadRequestError",
+    "automatic_score": 6
+  },
+  {
+    "artifact_id": "6a9544dded4e",
+    "condition": "A",
+    "failure": "BadRequestError",
+    "automatic_score": 6
+  },
+  {
+    "artifact_id": "66b94222c91a",
+    "condition": "C",
+    "failure": "BadRequestError",
+    "automatic_score": 6
+  }
+]

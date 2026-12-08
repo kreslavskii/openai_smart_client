@@ -1,7 +1,7 @@
 {
   "base_commit": "5439df383e5a41a3210e0d42caf96095c695d27b",
   "protocol_sha256": "be0248beb10174866988b2a9c5064efddf14c5ae2d19a14ce24099aa01dfe818",
-  "harness_sha256": "37b0e31bb148eb98ca552d7906ee9b85c626db56bec0b3f80c90ec1246849d45",
+  "harness_sha256": "cb7de1e7c4703cc74afdac88832d04076b975d8696ca0142b8273243e06d3f80",
   "probe_sha256": "f9858685fa0481db06563fcbb9c8739c57dcdf6af7c9e6e2d5f7c759da496136",
   "conditions": {
     "A": {
@@ -58,40 +58,41 @@
   },
   "assignments": [
     {
-      "artifact_id": "63ffccc601fd",
+      "artifact_id": "d240ea877a69",
       "condition": "B"
     },
     {
-      "artifact_id": "0604a2e0619f",
+      "artifact_id": "86831372c4a1",
       "condition": "C"
     },
     {
-      "artifact_id": "ae4630aa2171",
+      "artifact_id": "7307e854efd6",
       "condition": "A"
     },
     {
-      "artifact_id": "a465909cac82",
+      "artifact_id": "c5eea64dac85",
       "condition": "C"
     },
     {
-      "artifact_id": "2accf03638e5",
+      "artifact_id": "01f38c418b03",
       "condition": "B"
     },
     {
-      "artifact_id": "b411100621d3",
+      "artifact_id": "969f2767ce46",
       "condition": "A"
     },
     {
-      "artifact_id": "e5e4f616c6fe",
+      "artifact_id": "8db27d2c3f6e",
       "condition": "B"
     },
     {
-      "artifact_id": "6a9544dded4e",
+      "artifact_id": "cbeb3d4965f4",
       "condition": "A"
     },
     {
-      "artifact_id": "66b94222c91a",
+      "artifact_id": "8f571cc5363b",
       "condition": "C"
     }
-  ]
+  ],
+  "attempt": 2
 }

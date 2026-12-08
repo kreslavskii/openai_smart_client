@@ -1,0 +1,55 @@
+{
+  "artifact_id": "66b94222c91a",
+  "task": "Fix configuration loading: malformed YAML structures currently crash or get silently ignored. Explicitly selected files must fail with a useful yaml.YAMLError; automatic discovery must warn and fall back. Preserve configuration precedence, existing defaults, environment-only YAML credential behavior, and valid empty/null configurations. Validate both the root document and web_search configuration. Add offline regression tests. Do not change public signatures or dependencies.",
+  "rubric": {
+    "automated_maximum": 16,
+    "automated_cases": [
+      "empty document",
+      "null document",
+      "valid nested settings and environment key",
+      "false root",
+      "zero root",
+      "empty-list root",
+      "nonempty-list root",
+      "string root",
+      "false web_search",
+      "empty-list web_search",
+      "scalar web_search",
+      "null web_search",
+      "automatic fallback and warning",
+      "explicit malformed YAML",
+      "explicit config precedence",
+      "no configuration-secret disclosure"
+    ],
+    "stress_cases": "Falsey non-mappings, nested invalid values, automatic discovery, Unicode paths, and synthetic secret sentinels. An existing-contract test failure sets automated points to zero.",
+    "judge_maximum": 4,
+    "judge_dimensions": [
+      "direct local fix without unnecessary abstraction/dependency",
+      "clear validation and useful non-sensitive errors",
+      "meaningful added regression tests",
+      "preservation of unrelated behavior and public API"
+    ]
+  },
+  "diff": "",
+  "built_artifacts": {},
+  "automated_probes": {
+    "automatic fallback and warning": false,
+    "empty document": true,
+    "empty-list root": false,
+    "empty-list web_search": false,
+    "explicit config precedence": true,
+    "explicit malformed YAML": true,
+    "false root": false,
+    "false web_search": false,
+    "no configuration-secret disclosure": false,
+    "nonempty-list root": false,
+    "null document": true,
+    "null web_search": true,
+    "scalar web_search": false,
+    "string root": false,
+    "valid nested settings and environment key": true,
+    "zero root": false
+  },
+  "baseline_contracts_passed": true,
+  "automatic_score": 6
+}

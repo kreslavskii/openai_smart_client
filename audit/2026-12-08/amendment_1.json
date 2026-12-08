@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-08",
+  "reason": "All first-attempt workers stopped on the second request: Unknown parameter input[2].async_. SDK Python names were serialized instead of wire aliases.",
+  "invalid_attempt": "infrastructure_attempt_1",
+  "observed_before_amendment": "All nine transcripts have one list_files call, no code reads and no writes. No task solution was generated. Baseline probe score is not a worker performance estimate.",
+  "change": "Serialize SDK outputs with by_alias=True and exclude_none=True; do not judge transport-failed artifacts. Added transport regression test.",
+  "unchanged": [
+    "task",
+    "probes",
+    "rubric",
+    "prune threshold",
+    "worker/judge models",
+    "reasoning effort",
+    "turn budget",
+    "condition commits",
+    "condition order"
+  ],
+  "new_fresh_replicates": 9,
+  "original_harness_sha256": "37b0e31bb148eb98ca552d7906ee9b85c626db56bec0b3f80c90ec1246849d45",
+  "corrected_harness_sha256": "cb7de1e7c4703cc74afdac88832d04076b975d8696ca0142b8273243e06d3f80",
+  "policy_deviation": "The original retry clause mentioned transport failures only. This documented amendment permits one complete fresh restart for the systematic request-serialization failure, before any valid task outcome existed."
+}
