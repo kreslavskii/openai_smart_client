@@ -515,8 +515,14 @@ class OpenAIClient:
         msgs = self._build_messages(prompt, system_prompt, messages)
 
         if auto_model and "model" not in kwargs:
+            text_options = kwargs.get("text")
+            text_format = text_options.get("format") if isinstance(text_options, dict) else None
+            json_format = (
+                isinstance(text_format, dict)
+                and text_format.get("type") in {"json_schema", "json_object"}
+            )
             kwargs["model"] = _choose_model_for_messages(
-                msgs, strict_schema="response_format" in kwargs or "text" in kwargs
+                msgs, strict_schema="response_format" in kwargs or json_format
             )
 
         request_params = self._prepare_responses_params(kwargs)

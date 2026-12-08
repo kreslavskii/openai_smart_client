@@ -29,6 +29,20 @@ class ContractTests(unittest.TestCase):
         self.client().call("simple", model="gpt-6.1-terra", auto_model=True)
         self.assertEqual(self.requests[0]["model"], "gpt-6.1-terra")
 
+    def test_text_presentation_does_not_promote_simple_request(self):
+        client = self.client()
+        for options in ({"verbosity": "low"},
+                        {"format": {"type": "text"}, "verbosity": "low"}):
+            with self.subTest(options=options):
+                client.call("Reply OK.", auto_model=True, text=options)
+                self.assertEqual(self.requests[-1]["model"], "gpt-6-luna")
+                self.assertEqual(self.requests[-1]["text"], options)
+
+    def test_json_text_format_preserves_existing_routing_policy(self):
+        self.client().call("Return JSON.", auto_model=True,
+                           text={"format": {"type": "json_object"}})
+        self.assertEqual(self.requests[-1]["model"], "gpt-6.2-sol")
+
     def test_chat_parameters_and_background_fail_before_transport(self):
         client = self.client()
         for kwargs in ({"n": 2}, {"seed": 1}, {"stop": "END"}, {"background": True}):

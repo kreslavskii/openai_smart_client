@@ -65,7 +65,7 @@ Source: [OpenAI model catalog](https://developers.openai.com/api/docs/models/all
 
 ## Web search
 
-For this client, use `call_openai_web_search()` with `gpt-6.2-astra`; it sends the Responses `web_search` tool. Web search is a tool-enabled workflow, not a separate GPT-6 search-model ID.
+The shipped search configuration selects `gpt-6.2-astra`; this is a default, not evidence that every lookup needs that model. `call_openai_web_search()` sends the Responses `web_search` tool and accepts an explicit `model=`, including `gpt-6-luna`. Compare accuracy and citation quality on your queries before choosing a higher-cost model. Web search is a tool-enabled workflow, not a separate GPT-6 search-model ID.
 
 OpenAI still documents `gpt-5-search-api` for existing Chat Completions search integrations. This client retains that ID as a registry reference but rejects it in both call paths because it uses Responses. Source: [OpenAI web-search guide](https://developers.openai.com/api/docs/guides/tools-web-search), checked December 8, 2026.
 

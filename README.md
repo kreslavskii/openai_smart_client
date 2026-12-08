@@ -43,9 +43,11 @@ print(text)
 | Workload | Default model |
 | --- | --- |
 | Text and structured output | `gpt-6.2-sol` |
-| Simple requests with `auto_model=True` | `gpt-6-luna` |
-| Complex requests with `auto_model=True` | `gpt-6.2-sol` |
+| `auto_model=True`, no routing trigger | `gpt-6-luna` |
+| `auto_model=True`, JSON or another routing trigger | `gpt-6.2-sol` |
 | Web search | `gpt-6.2-astra` |
+
+These are the shipped defaults, not a measured cost-quality ranking. A JSON schema or web search does not by itself require a more expensive model: `gpt-6-luna` supports both. Use an explicit `model=` to compare alternatives on representative tasks. Offline client tests verify API contracts, not the quality of model answers.
 
 ## Model reference
 
@@ -127,9 +129,9 @@ with openai_client() as client:
         print(client.call(prompt, auto_model=True))
 ```
 
-This reuses one HTTP client for sequential calls; it is not the OpenAI Batch API. An explicit `model=` takes precedence over automatic selection. Routing is a heuristic based on text length, output-format settings, and instruction keywords, not a measured quality guarantee.
+This reuses one HTTP client for sequential calls; it is not the OpenAI Batch API. An explicit `model=` takes precedence over automatic selection. Routing uses fixed rules, not a model that measures task difficulty. JSON output selects Sol; otherwise the rules use an estimated token threshold and keywords in long instructions. Text verbosity alone does not promote a request. A short difficult question can still route to Luna, while a trivial JSON extraction routes to Sol.
 
-For a custom policy, call `choose_model(..., cfg=RoutingConfig(...))` and pass the result as `model=`. Invalid JSON can trigger a second request only when `auto_escalate=True`; a request already using the capable model is not repeated by that mechanism.
+For a custom policy, call `choose_model(..., cfg=RoutingConfig(...))` and pass the result as `model=`. Invalid JSON can trigger a second request only when `auto_escalate=True`; a request already using the capable model is not repeated by that mechanism. This checks JSON syntax, not factual accuracy or business rules. For cost-sensitive work, compare accepted answers, total billed tokens (including reasoning), search calls, and latency. Escalate on a meaningful validation failure or an explicit task requirement.
 
 ## Configuration
 

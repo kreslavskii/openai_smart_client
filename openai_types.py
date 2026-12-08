@@ -164,7 +164,7 @@ MODELS_REGISTRY: dict[str, ModelInfo] = {
         8.00,
         40.00,
         cached_input_cost_per_m=0.40,
-        notes="Highest quality; preferred for new web_search / research workloads",
+        notes="Reasoning and research model; evaluate quality and cost for the target workload.",
     ),
     "gpt-6.1-terra": ModelInfo(
         "gpt-6.1-terra",
@@ -189,7 +189,7 @@ MODELS_REGISTRY: dict[str, ModelInfo] = {
         1.25,
         10.00,
         cached_input_cost_per_m=0.125,
-        notes="Chat Completions search only. call() refuses it; use call_web_search().",
+        notes="Chat Completions search only; both Responses call paths reject this model.",
     ),
     # Still callable until 2027-01-14 (migration window)
     "gpt-4o": ModelInfo(
