@@ -110,40 +110,41 @@ def call_openai(
     client: OpenAIClient | None = None,
     **kwargs: Any,
 ) -> str | Iterator[str] | Any:
-    """Call OpenAI API via Chat Completions.
+    """Call a model through the Responses API.
 
-    For web search, you can use search models:
-    - gpt-4o-search-preview
-    - gpt-4o-mini-search-preview
-    - gpt-5-search-api (may require verification)
+    Default model is gpt-6.2-sol. System text becomes developer input.
+    max_completion_tokens is sent as max_output_tokens.
+    For web search use call_openai_web_search().
 
     Args:
         prompt: User prompt.
         system_prompt: System prompt.
         messages: List of messages (alternative to prompt/system_prompt).
         model: Model to use.
-        temperature: Generation temperature.
-        max_completion_tokens: Maximum number of tokens.
+        temperature: Sent only when reasoning effort is none. Active GPT-6
+            models default to medium and reject this parameter.
+        max_completion_tokens: Maximum output tokens, including reasoning tokens.
         max_tokens: Deprecated parameter, use max_completion_tokens.
-        stream: If True, returns an iterator.
-        return_raw: If True, returns raw response object.
+        stream: If True, returns a lazy iterator of text deltas.
+        return_raw: If True, returns the raw response, or raw events when streaming.
         auto_model: Automatic model selection based on request complexity.
-        resolve_snapshot: Replace model alias with snapshot (determinism).
+        resolve_snapshot: Replace a registry alias with its snapshot.
         config: Configuration.
         config_path: Path to YAML configuration file.
         client: Reusable client (for batch operations).
             When client is passed, config/config_path are ignored.
-        **kwargs: All OpenAI Chat Completions API parameters.
+        **kwargs: Responses API parameters.
 
     Returns:
-        Response text, iterator if stream=True, or raw object if return_raw=True.
+        Response text or a lazy iterator when stream=True. With return_raw=True,
+        returns a raw response or an iterator of raw events when streaming.
 
     Raises:
         ValueError: Invalid parameters.
         APIError: OpenAI API error.
 
     See Also:
-        https://platform.openai.com/docs/api-reference/chat/create
+        https://developers.openai.com/api/docs/api-reference/responses/create
     """
     # Deprecated max_tokens
     if max_tokens is not None:
@@ -155,9 +156,6 @@ def call_openai(
         if max_completion_tokens is None:
             max_completion_tokens = max_tokens
 
-    # Client reuse or creation
-    _client, own_client = _get_or_create_client(client, config, config_path)
-
     if model is not None:
         kwargs["model"] = model
     if temperature is not None:
@@ -165,29 +163,34 @@ def call_openai(
     if max_completion_tokens is not None:
         kwargs["max_completion_tokens"] = max_completion_tokens
 
-    # For stream=True, wrap iterator for proper client closure
+    # Create owned clients lazily so unconsumed streams hold no HTTP resources.
     if stream:
-        iterator = _client.call(
-            prompt=prompt,
-            system_prompt=system_prompt,
-            messages=messages,
-            stream=True,
-            return_raw=return_raw,
-            auto_model=auto_model,
-            resolve_snapshot=resolve_snapshot,
-            **kwargs,
-        )
-
-        def _gen() -> Iterator[str]:
+        def _gen() -> Iterator[Any]:
+            _client, own_client = _get_or_create_client(client, config, config_path)
+            iterator = None
             try:
-                for part in iterator:
-                    yield part
+                iterator = _client.call(
+                    prompt=prompt,
+                    system_prompt=system_prompt,
+                    messages=messages,
+                    stream=True,
+                    return_raw=return_raw,
+                    auto_model=auto_model,
+                    resolve_snapshot=resolve_snapshot,
+                    **kwargs,
+                )
+                yield from iterator
             finally:
-                if own_client:
-                    _client.close()
+                try:
+                    if iterator is not None:
+                        iterator.close()
+                finally:
+                    if own_client:
+                        _client.close()
 
         return _gen()
 
+    _client, own_client = _get_or_create_client(client, config, config_path)
     # For stream=False, close client after call (if we created it)
     try:
         return _client.call(
@@ -228,17 +231,18 @@ def call_openai_structured(
         prompt: User prompt.
         system_prompt: System prompt.
         messages: List of messages.
-        response_format: Response format (json_object or json_schema).
+        response_format: Prefer {"type": "json_schema", "json_schema": {...}}.
+            type "json_object" still works but is discouraged.
         parse: If True, parses JSON and returns object.
         model: Model.
-        temperature: Temperature.
-        max_completion_tokens: Maximum tokens.
+        temperature: Sent only when reasoning effort is none.
+        max_completion_tokens: Maximum output tokens, including reasoning tokens.
         auto_model: Automatic model selection based on request complexity.
-        resolve_snapshot: Replace model alias with snapshot (determinism).
+        resolve_snapshot: Resolve the model alias to its registered snapshot ID.
         config: Configuration.
         config_path: Path to YAML file.
         client: Reusable client (for batch operations).
-        **kwargs: Additional API parameters.
+        **kwargs: Additional Responses parameters. auto_escalate defaults to False.
 
     Returns:
         Parsed JSON (parse=True) or JSON string (parse=False).
@@ -247,9 +251,25 @@ def call_openai_structured(
         ValueError: Invalid JSON or incorrect parameters.
 
     Example:
+        >>> schema = {
+        ...     "type": "json_schema",
+        ...     "json_schema": {
+        ...         "name": "person",
+        ...         "strict": True,
+        ...         "schema": {
+        ...             "type": "object",
+        ...             "properties": {
+        ...                 "name": {"type": "string"},
+        ...                 "age": {"type": "integer"},
+        ...             },
+        ...             "required": ["name", "age"],
+        ...             "additionalProperties": False,
+        ...         },
+        ...     },
+        ... }
         >>> obj = call_openai_structured(
-        ...     prompt="Return JSON with name and age fields",
-        ...     response_format={"type": "json_object"},
+        ...     prompt="Create a person object",
+        ...     response_format=schema,
         ... )
     """
     _client, own_client = _get_or_create_client(client, config, config_path)
@@ -282,8 +302,8 @@ def call_openai_web_search(
     system_prompt: str | None = None,
     messages: list[Message] | None = None,
     model: str | None = None,
-    tool_choice: ToolChoice | str = ToolChoice.AUTO,
-    search_context_size: SearchContextSize | str = SearchContextSize.MEDIUM,
+    tool_choice: ToolChoice | str | None = None,
+    search_context_size: SearchContextSize | str | None = None,
     user_location: dict[str, Any] | None = None,
     include_sources: bool = False,
     return_raw: bool = False,
@@ -303,12 +323,12 @@ def call_openai_web_search(
         prompt: User prompt.
         system_prompt: System prompt.
         messages: List of messages.
-        model: Model (gpt-4o, gpt-4.1, o4-mini, etc.).
-        tool_choice: Strategy for using web_search:
+        model: Model (default web_search.model → gpt-6.2-astra).
+        tool_choice: Strategy for using web_search (None uses configuration):
             - "auto" - model decides whether to search
             - "required" - forced search
             - "none" - disable search
-        search_context_size: Search context size:
+        search_context_size: Search context size (None uses configuration):
             - "low" - minimal context, faster
             - "medium" - balanced (default)
             - "high" - maximum context, slower
@@ -317,11 +337,12 @@ def call_openai_web_search(
         include_sources: If True, requests full list of sources.
             Use extract_web_sources(response) to extract URLs.
         return_raw: If True, returns raw object with url_citation annotations.
-        resolve_snapshot: Replace model alias with snapshot (determinism).
+        resolve_snapshot: Resolve the model alias to its registered snapshot ID.
         config: Configuration.
         config_path: Path to YAML configuration file.
         client: Reusable client (for batch operations).
-        **kwargs: Additional Responses API parameters.
+        **kwargs: Additional Responses API parameters
+            (filters, external_web_access, return_token_budget, ...).
 
     Returns:
         Response text or raw object if return_raw=True.
@@ -331,7 +352,7 @@ def call_openai_web_search(
         APIError: OpenAI API error.
 
     See Also:
-        https://platform.openai.com/docs/guides/tools-web-search
+        https://developers.openai.com/api/docs/guides/tools-web-search
 
     Example:
         >>> # Simple search
@@ -357,8 +378,8 @@ def call_openai_web_search(
             system_prompt=system_prompt,
             messages=messages,
             model=model,
-            tool_choice=str(tool_choice),
-            search_context_size=str(search_context_size),
+            tool_choice=tool_choice,
+            search_context_size=search_context_size,
             user_location=user_location,
             include_sources=include_sources,
             return_raw=return_raw,

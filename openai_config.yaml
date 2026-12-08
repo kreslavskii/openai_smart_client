@@ -1,5 +1,5 @@
-# Configuration for universal OpenAI API client
-# Supported models: GPT-4o, GPT-4.1, O-series, Search models, Deep Research
+# OpenAI Smart Client 2.0.1 configuration
+# Model reference checked December 8, 2026 (GPT-6 family)
 # Path to file can be specified via OPENAI_CONFIG_PATH environment variable
 # or passed directly when initializing the client
 
@@ -10,28 +10,32 @@
 # Main Model Parameters
 # =============================================================================
 
-model: "gpt-4o"  # Default model (see model list below)
-temperature: 0.7  # From 0 to 2. Low values = deterministic responses
+model: "gpt-6.2-sol"  # Everyday capable default
+# temperature: null  # Omit for GPT-6 (do not set unless you need it)
+temperature: null
 
 # Token parameters
-max_completion_tokens: null  # Current parameter (max tokens in response)
+max_completion_tokens: null  # Output limit, including reasoning tokens
 max_tokens: null  # Deprecated parameter, kept for backward compatibility
 
 # Connection parameters
-timeout: 60.0  # Request timeout in seconds
+timeout: 600.0  # Request timeout in seconds (matches OpenAI SDK default)
 base_url: null  # Custom base URL (for compatible APIs)
 organization: null  # OpenAI organization ID
 
-# Retry logic parameters (exponential backoff with jitter)
-max_retries: 3  # Number of retry attempts on errors
-retry_delay: 1.0  # Base delay between attempts in seconds
-max_retry_delay: 60.0  # Upper delay limit (caps exponential growth)
+# Additional SDK retries. Total attempts are 1 + max_retries.
+# Timing follows the SDK (connection errors, 408, 409, 429, 5xx).
+max_retries: 2
+
+# Active GPT-6 models start at medium. gpt-6.2-sol and gpt-6.2-astra reject none.
+reasoning_effort: medium
 
 # =============================================================================
-# Web Search Configuration (for Responses API)
+# Web Search Configuration (Responses API + web_search tool)
 # =============================================================================
 
 web_search:
+  model: "gpt-6.2-astra"  # Preferred for new search / research workloads
   tool_choice: "auto"  # "auto" | "required" | "none"
   search_context_size: "medium"  # "low" | "medium" | "high"
   # user_location:  # Location for result personalization
@@ -41,67 +45,37 @@ web_search:
   #   region: "New York"
 
 # =============================================================================
-# OpenAI Model Reference
+# OpenAI Model Reference (December 2026)
 # =============================================================================
 #
-# STANDARD MODELS (Chat Completions API):
+# ACTIVE (Standard tier, short context):
 # ─────────────────────────────────────────────────────────────────────────────
-# Alias              │ Snapshot                  │ Input $/1M │ Output $/1M
+# Alias              │ Input $/1M │ Output $/1M │ Cached $/1M │ Notes
 # ─────────────────────────────────────────────────────────────────────────────
-# gpt-4o             │ gpt-4o-2024-11-20         │ 2.50       │ 10.00
-# gpt-4o-mini        │ gpt-4o-mini-2024-07-18    │ 0.15       │ 0.60
-# gpt-4.1            │ gpt-4.1-2025-04-14        │ 2.00       │ 8.00
-# gpt-4.1-mini       │ gpt-4.1-mini-2025-04-14   │ 0.40       │ 1.60
-# o4-mini            │ o4-mini-2025-04-16        │ 1.10       │ 4.40
-# o3-mini            │ o3-mini-2025-01-31        │ 1.10       │ 4.40
-# ─────────────────────────────────────────────────────────────────────────────
-#
-# SEARCH MODELS (Chat Completions API with built-in web search):
-# ─────────────────────────────────────────────────────────────────────────────
-# gpt-4o-search-preview       │ Available without org verification
-# gpt-4o-mini-search-preview  │ Available without org verification
-# gpt-5-search-api            │ May require org verification
+# gpt-6-luna         │ 0.10       │ 0.50        │ 0.01        │ Cheap / high volume
+# gpt-6.1-terra      │ 1.00       │ 5.00        │ 0.05        │ Visual tasks; effort none allowed
+# gpt-6.2-sol        │ 2.00       │ 10.00       │ 0.10        │ Everyday capable
+# gpt-6.2-astra      │ 8.00       │ 40.00       │ 0.40        │ Highest quality
+# gpt-5-search-api   │ 1.25       │ 10.00       │ 0.125       │ Chat Completions only
 # ─────────────────────────────────────────────────────────────────────────────
 #
-# DEEP RESEARCH MODELS (Responses API, long-running agentic search):
-# ─────────────────────────────────────────────────────────────────────────────
-# o3-deep-research            │ Requires at least one data source
-# o4-mini-deep-research       │ Requires at least one data source
-# ─────────────────────────────────────────────────────────────────────────────
+# DEPRECATED (still callable until 2027-01-14 → replace with gpt-6-luna):
+# gpt-4o, gpt-4o-mini, gpt-4.1, gpt-4.1-mini
 #
-# WEB SEARCH METHODS:
+# SHUTDOWN (the client raises before the request):
+# gpt-4o-search-preview, gpt-4o-mini-search-preview (2026-07-23)
+# o3-deep-research, o4-mini-deep-research (2026-07-23)
+# o3-mini, o4-mini (2026-10-23)
 #
-# 1. Responses API + web_search tool (recommended):
-#    - Use call_openai_web_search() or client.call_web_search()
-#    - Works with any standard model (gpt-4o, gpt-4.1, o4-mini, etc.)
-#    - Model decides whether to search (tool_choice="auto")
-#    - Or forced search (tool_choice="required")
+# Text and web search both use the Responses API.
+# gpt-5-search-api is not called; use call_openai_web_search().
 #
-# 2. Chat Completions + search models:
-#    - Use call_openai(model="gpt-4o-search-preview")
-#    - Web search is built into the model, no tools required
-#
-# 3. Deep Research (long-running agentic search):
-#    - Models o3-deep-research, o4-mini-deep-research
-#    - For complex research tasks
-#
+# Routing defaults: cheap=gpt-6-luna, capable=gpt-6.2-sol, token_threshold=922001
 # =============================================================================
 
-# Additional API parameters (optional, can be overridden at call time)
-# These parameters will be used by default if not explicitly specified
+# Extra Responses API fields. Chat Completions leftovers
+# (n, seed, stop, penalties, logit_bias, logprobs) are rejected.
+# temperature, top_p, and top_logprobs are rejected unless reasoning effort is none.
 defaults:
-  # top_p: 1.0  # Nucleus sampling (0-1)
-  # frequency_penalty: 0.0  # Frequency penalty (-2.0 to 2.0)
-  # presence_penalty: 0.0  # Presence penalty (-2.0 to 2.0)
-  # n: 1  # Number of alternative responses (1-128)
-  # stop: null  # Stop sequences for generation
-  # seed: null  # Value for deterministic results
-  # response_format: null  # Response format: {"type": "json_object"} or {"type": "json_schema", "json_schema": {...}}
-  # logprobs: false  # Enable log probabilities
-  # top_logprobs: null  # Number of top tokens for logprobs: 0 to disable, 1-20 to enable
-  # logit_bias: null  # Token probability modification: {"token_id": bias_value} where bias_value is -100 to 100
-  # tools: null  # Tool list for Function Calling
-  # tool_choice: "auto"  # Tool selection strategy
-  # parallel_tool_calls: true  # Allow parallel function calls
-  # service_tier: "auto"  # Service tier: "auto", "default", "flex", "priority"
-  # store: false  # Store request for model distillation
+  # service_tier: "auto"
+  # store: false

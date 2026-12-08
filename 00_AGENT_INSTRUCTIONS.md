@@ -1,70 +1,59 @@
-# IMPORTANT FOR AGENTS: Start Here
+# Agent integration instructions
 
-> **THIS FILE IS THE FIRST ENTRY POINT FOR AI AGENTS**  
-> **READ THIS FILE FIRST BEFORE WORKING WITH THE MODULE**
+**OpenAI Smart Client 2.0.1 | December 8, 2026 | Python 3.10+**
 
-## For Agents: How to Use This Module
+Read this file before integrating the module. Use [OPENAI_CLIENT_DOC.md](OPENAI_CLIENT_DOC.md) for signatures and behavior, [README.md](README.md) for installation, and [CHANGELOG.md](CHANGELOG.md) for migration. If documentation and implementation disagree, inspect the implementation before making a call.
 
-1. **Read this file completely** — all necessary information for connecting and using the module is here
-2. **Don't analyze the source code** — all function signatures, data types, and examples are already described here
-3. **Follow the step-by-step instructions** — from dependency checking to usage examples
+## Setup
 
-## Full Documentation
-
-**Main documentation file:** [`OPENAI_CLIENT_DOC.md`](./OPENAI_CLIENT_DOC.md)
-
-This file contains:
-- ✅ Step-by-step instructions for module connection
-- ✅ Complete signatures of all public functions
-- ✅ Description of all data types
-- ✅ Usage examples for each scenario
-- ✅ Error handling information
-- ✅ Model registries and configuration
-
-## Quick Start for Agents
+1. Import the directory as a package, for example `openai_client_module`.
+2. Install `requirements.txt`: `openai>=3.65.0`, `PyYAML>=6.0.4`.
+3. Set `OPENAI_API_KEY` or provide `OpenAIConfig(api_key=...)` in memory. YAML API keys are ignored and `.env` files are not loaded automatically.
+4. Functional calls and `openai_client()` discover YAML. Direct `OpenAIClient()` uses dataclass defaults unless given a configuration.
 
 ```python
-# 1. Check dependencies
-import sys
-if sys.version_info < (3, 10):
-    raise RuntimeError("Python 3.10+ required")
+from openai_client_module import call_openai, call_openai_web_search
 
-# 2. Install dependencies (if necessary)
-# pip install openai pyyaml
-
-# 3. Import module
-from openai_client_module import call_openai
-
-# 4. Check API key
-import os
-if not os.getenv("OPENAI_API_KEY"):
-    raise ValueError("OPENAI_API_KEY not set")
-
-# 5. Use
-result = call_openai("Hello!")
-print(result)
+text = call_openai("Explain a Python iterator.")
+search = call_openai_web_search("Latest Python news", tool_choice="required")
 ```
 
-## Module Structure
+## Defaults
 
+| Setting | Value |
+| --- | --- |
+| Text / structured model | `gpt-6.2-sol` |
+| Automatic simple / capable routing | `gpt-6-luna` / `gpt-6.2-sol` |
+| Search model | `gpt-6.2-astra` |
+| Reasoning effort for registered active GPT-6 | `medium` |
+| Temperature | Omitted unless configured |
+| SDK timeout | 600 seconds |
+| SDK retries | 2 additional attempts |
+
+## Request rules
+
+- Text, structured output, and web search use Responses. Do not send Chat Completions-only parameters.
+- `system_prompt` becomes developer input for reusable guidance. Use `instructions=` for current-request instructions. With `previous_response_id`, persistent developer guidance is sent on the first request and remains in history.
+- `messages` overrides `prompt` and `system_prompt`. Accepted roles are `system`, `developer`, `user`, and `assistant`.
+- `max_completion_tokens` maps to `max_output_tokens`, including reasoning tokens.
+- Prefer `response_format` with `type="json_schema"` and `strict=True`. It maps to `text.format`; `json_object` does not enforce a schema.
+- Automatic model selection is heuristic. An explicit `model=` wins. A custom `RoutingConfig` is used with `choose_model()`, then the selected model is passed to the call.
+- JSON escalation is opt-in via `auto_escalate=True`; it can incur another request. It does not retry the same capable model.
+- Do not pass sampling parameters with the default reasoning effort. `gpt-6.2-sol` and `gpt-6.2-astra` reject effort `none`.
+- Omitted web-search options inherit configuration. Use `return_raw=True` with `include_sources=True` to inspect citations and sources.
+- Registered shutdown aliases and snapshots are rejected. `gpt-5-search-api` is not invoked by this Responses wrapper.
+- Background jobs require `return_raw=True`; polling is the caller's responsibility.
+
+## Resource ownership
+
+Use `with openai_client() as client:` for repeated calls. Text streams are lazy, validate completion, and close their responses on exhaustion or explicit closure. Use `contextlib.closing` if iteration may stop early. Handle exceptions even after receiving partial text.
+
+Functional helpers close clients they create and leave supplied clients open. Class-level raw streaming returns an SDK stream: callers close it and validate events themselves.
+
+## Verification
+
+```bash
+python -B -m unittest discover -s tests -v
 ```
-openai_client_module/
-├── 00_AGENT_INSTRUCTIONS.md  ← YOU ARE HERE (read first)
-├── OPENAI_CLIENT_DOC.md      ← Full documentation (read second)
-├── README.md                  ← For users (optional)
-├── __init__.py                ← API re-export
-├── openai_types.py           ← Types and registries
-├── openai_config.py          ← Configuration
-├── openai_client.py          ← OpenAIClient class
-└── openai_api.py             ← Functional API
-```
 
-## What's Next?
-
-1. Open [`OPENAI_CLIENT_DOC.md`](./OPENAI_CLIENT_DOC.md) for complete information
-2. Use the "Public API: Function Signatures" section to generate calls
-3. See examples in the "Usage Examples for Agents" section
-
----
-
-**Module version:** 1.0.0 | **Python:** 3.10+ | **Dependencies:** openai, pyyaml
+The 25 offline tests use an in-memory HTTP transport. They passed on Python 3.12.3 with SDK 3.66.0 and PyYAML 6.0.4. Native Python 3.10 and live API behavior were not tested; the enum fallback is tested by emulation. Do not describe these tests as live API validation.

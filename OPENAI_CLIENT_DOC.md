@@ -1,107 +1,26 @@
-# openai_client_module — Technical Documentation for Agents
+# OpenAI Smart Client API reference
 
-> **IMPORTANT:** If you are an agent and just opened the codebase, start with the file [`00_AGENT_INSTRUCTIONS.md`](./00_AGENT_INSTRUCTIONS.md)  
-> **TARGET AUDIENCE:** AI agents, automated systems, code generators  
-> **PURPOSE:** Machine-readable instructions for connecting and using the module without codebase analysis  
-> **FORMAT:** Structured function signatures, code examples, technical details
+**Version 2.0.1 | verified December 8, 2026 | Python 3.10+**
 
-**Version:** 1.0.0 | **Python:** 3.10+ | **Dependencies:** openai, pyyaml
+[README](README.md) | [Changelog](CHANGELOG.md) | [Agent instructions](00_AGENT_INSTRUCTIONS.md)
 
-**Module Structure:**
-- `openai_types.py` (425 lines) — types, model registries, routing, Web Search helpers
-- `openai_config.py` (194 lines) — configuration (YAML, dataclasses), `parse_json()`
-- `openai_client.py` (645 lines) — `OpenAIClient` class, `openai_client()` context manager
-- `openai_api.py` (506 lines) — functional API (`call_openai_*`), CLI
-- `__init__.py` (91 lines) — public API re-export
+## Import and configuration
 
-**Total:** ~1861 lines
+Import the directory as a package, for example `openai_client_module`. See the README for cloning and environment setup.
 
----
+Functional calls and `openai_client()` load YAML unless a configuration or reusable client is supplied. Configuration precedence is `client` > explicit `config` > explicit `config_path` > automatic YAML discovery > dataclass defaults. Automatic discovery checks `OPENAI_CONFIG_PATH`, the current directory, then the module directory.
 
-## Agent Instructions: Module Connection
+`OpenAIClient(config=None)` itself uses dataclass defaults and does not discover YAML. Use `OpenAIConfig.from_yaml()` to load a configuration explicitly. Missing explicit files raise `FileNotFoundError`; malformed explicit YAML raises `yaml.YAMLError`. Automatic loading falls back to defaults for missing files and logs malformed YAML before falling back.
 
-**Action algorithm for agents:**
+The constructor uses `config.api_key` when provided, otherwise `OPENAI_API_KEY`. The YAML loader ignores keys in YAML and reads the environment. `.env` files are not loaded automatically. Never commit credentials.
 
-1. Check dependencies (Python 3.10+, openai, pyyaml)
-2. Install dependencies if necessary (`pip install openai pyyaml`)
-3. Import required components from `openai_client_module`
-4. Ensure the `OPENAI_API_KEY` environment variable is set
-5. Use functions according to the signatures below
+## Functional API
 
-### Step 1: Check Dependencies
+The signatures below match the implementation. Import `Any`, `Iterator`, `Path`, and the exported configuration/message types if using these signatures in annotations.
+
+### call_openai
 
 ```python
-import sys
-if sys.version_info < (3, 10):
-    raise RuntimeError("Python 3.10+ required")
-
-try:
-    import openai
-    import yaml
-except ImportError as e:
-    raise ImportError(f"Missing dependency: {e}")
-```
-
-### Step 2: Install Dependencies (if necessary)
-
-```bash
-pip install openai pyyaml
-```
-
-### Step 3: Import Module
-
-```python
-from openai_client_module import (
-    call_openai,
-    call_openai_structured,
-    call_openai_web_search,
-    call_openai_markdown,
-    OpenAIClient,
-    openai_client,
-    OpenAIConfig,
-    RoutingConfig,
-    Message,
-    parse_json,
-)
-```
-
-### Step 4: API Key Setup
-
-**REQUIRED:** The `OPENAI_API_KEY` environment variable must be set:
-
-```python
-import os
-api_key = os.getenv("OPENAI_API_KEY")
-if not api_key:
-    raise ValueError("OPENAI_API_KEY not set")
-```
-
-**PRIORITY:** API key is taken ONLY from `OPENAI_API_KEY`. Any value in YAML is ignored.
-
-### Step 5: Configuration (optional)
-
-The module looks for `openai_config.yaml` in order:
-1. `os.getenv("OPENAI_CONFIG_PATH")`
-2. Current working directory
-3. `openai_client_module/`
-
-If file is not found, defaults are used (see "Configuration" section).
-
----
-
-## Public API: Function Signatures
-
-> **IMPORTANT FOR AGENTS:** All functions below are available via `from openai_client_module import ...`  
-> Signatures match the actual code. Use them to generate calls.
-
-### call_openai()
-
-**Purpose:** Basic Chat Completions API call.
-
-**Signatures (overload):**
-
-```python
-# Streaming: stream=True
 def call_openai(
     prompt: str | None = None,
     system_prompt: str | None = None,
@@ -109,116 +28,44 @@ def call_openai(
     model: str | None = None,
     temperature: float | None = None,
     max_completion_tokens: int | None = None,
-    stream: bool = True,
-    auto_model: bool = False,
-    resolve_snapshot: bool = False,
-    return_raw: bool = False,
-    config: OpenAIConfig | None = None,
-    config_path: str | Path | None = None,
-    client: OpenAIClient | None = None,
-    **kwargs: Any,
-) -> Iterator[str]
-
-# Non-streaming: stream=False or not specified
-def call_openai(
-    prompt: str | None = None,
-    system_prompt: str | None = None,
-    messages: list[Message] | None = None,
-    model: str | None = None,
-    temperature: float | None = None,
-    max_completion_tokens: int | None = None,
+    max_tokens: int | None = None,
     stream: bool = False,
-    auto_model: bool = False,
-    resolve_snapshot: bool = False,
     return_raw: bool = False,
-    config: OpenAIConfig | None = None,
-    config_path: str | Path | None = None,
-    client: OpenAIClient | None = None,
-    **kwargs: Any,
-) -> str
-
-# Raw response: return_raw=True
-def call_openai(
-    prompt: str | None = None,
-    system_prompt: str | None = None,
-    messages: list[Message] | None = None,
-    model: str | None = None,
-    temperature: float | None = None,
-    max_completion_tokens: int | None = None,
-    stream: bool = False,
     auto_model: bool = False,
     resolve_snapshot: bool = False,
-    return_raw: bool = True,
     config: OpenAIConfig | None = None,
     config_path: str | Path | None = None,
     client: OpenAIClient | None = None,
     **kwargs: Any,
-) -> Any
+) -> str | Iterator[str] | Any: ...
 ```
 
-**Parameters:**
-- `prompt: str | None` — user prompt (if `messages=None`)
-- `system_prompt: str | None` — system prompt (if `messages=None`)
-- `messages: list[Message] | None` — message list (alternative to `prompt`/`system_prompt`)
-- `model: str | None` — model (if `None`, taken from config or `gpt-4o`)
-- `temperature: float | None` — temperature (0-2)
-- `max_completion_tokens: int | None` — maximum tokens in response
-- `stream: bool` — streaming output
-- `auto_model: bool` — automatic model selection based on complexity
-- `resolve_snapshot: bool` — resolve alias to snapshot (e.g., `gpt-4o` → `gpt-4o-2024-11-20`)
-- `return_raw: bool` — return raw response object instead of string
-- `config: OpenAIConfig | None` — configuration object
-- `config_path: str | Path | None` — path to YAML config
-- `client: OpenAIClient | None` — reuse existing client
-- `**kwargs: Any` — additional OpenAI API parameters
+Provide `prompt` with an optional `system_prompt`, or `messages`. When `messages` is provided, it takes precedence over both prompt arguments. Content is text-only unless `return_raw=True`.
 
-**Returns:**
-- `str` — if `stream=False` and `return_raw=False`
-- `Iterator[str]` — if `stream=True` and `return_raw=False`
-- `Any` — if `return_raw=True` (raw response object)
+- `system` messages become `developer` messages in Responses `input`. Existing developer, user, and assistant messages retain their order. At least one user or assistant message is required.
+- Top-level `instructions=` remains available for current-request guidance. Reusable developer messages are eligible for prompt caching; with `previous_response_id`, send persistent guidance only on the first request.
+- `max_completion_tokens` maps to `max_output_tokens`. The deprecated `max_tokens` alias emits `DeprecationWarning`; `max_completion_tokens` takes precedence over that alias.
+- An explicit `model=` wins over `auto_model=True`. Otherwise automatic routing chooses the model before request construction.
+- `resolve_snapshot=True` uses the registry snapshot ID. Some entries map to the same ID; this option does not guarantee deterministic output.
+- Extra supported Responses SDK arguments are passed through. The wrapper supplies `input` from prompt/messages rather than accepting a separate input transcript through kwargs.
 
-**Examples:**
+| Options | Functional return value |
+| --- | --- |
+| Default | `str` |
+| `stream=True` | Lazy iterator of text deltas |
+| `return_raw=True` | SDK Response object |
+| Both options | Lazy iterator of SDK stream events |
 
-```python
-# Simple call
-result = call_openai("Explain Python decorators")
+The class method `OpenAIClient.call(stream=True, return_raw=True)` returns the actual SDK stream; its caller owns stream closure and event validation. Raw responses and events are not checked for completion by the wrapper.
 
-# With system prompt
-result = call_openai(
-    prompt="Write a function",
-    system_prompt="You are a Python expert",
-    model="gpt-4o-mini",
-)
-
-# Streaming
-for chunk in call_openai("Tell a story", stream=True):
-    print(chunk, end="")
-
-# With messages
-from openai_client_module import Message
-messages = [
-    Message(role="system", content="You are an assistant"),
-    Message(role="user", content="The Ultimate Question of Life, the Universe, and Everything?"),
-]
-result = call_openai(messages=messages)
-
-# Client reuse
-with openai_client() as client:
-    r1 = call_openai("Prompt 1", client=client)
-    r2 = call_openai("Prompt 2", client=client)
-```
-
-### call_openai_structured()
-
-**Purpose:** Call with JSON structured outputs.
-
-**Signature:**
+### call_openai_structured
 
 ```python
 def call_openai_structured(
     prompt: str | None = None,
     system_prompt: str | None = None,
     messages: list[Message] | None = None,
+    *,
     response_format: dict[str, Any],
     parse: bool = True,
     model: str | None = None,
@@ -230,66 +77,16 @@ def call_openai_structured(
     config_path: str | Path | None = None,
     client: OpenAIClient | None = None,
     **kwargs: Any,
-) -> dict | list | str
+) -> Any: ...
 ```
 
-**Parameters:**
-- All parameters from `call_openai()`, except `stream` and `return_raw`
-- `response_format: dict[str, Any]` — response format (required)
-  - `{"type": "json_object"}` — simple JSON
-  - `{"type": "json_schema", "json_schema": {...}}` — JSON Schema
-- `parse: bool` — parse JSON (`True` → `dict|list`, `False` → `str`)
+Pass `response_format={"type": "json_schema", "json_schema": {"name": ..., "schema": ..., "strict": True}}`. It is converted to Responses `text.format`. `json_object` is accepted with `UserWarning`; it constrains JSON syntax, not the schema.
 
-**Returns:**
-- `dict | list` — if `parse=True` (parsed JSON)
-- `str` — if `parse=False` (JSON string)
+`parse=True` applies `parse_json()` after receiving a complete textual response. There is no second local JSON Schema validator. `parse=False` returns the JSON text. Streaming is rejected.
 
-**Examples:**
+`auto_escalate=True` can be passed through kwargs. Invalid JSON can then cause one additional request to the capable model. The actual selected model, including automatic routing and `defaults.model`, is considered; the same capable model is not called again. This is separate from SDK transport retries. Refusals and incomplete responses raise before JSON escalation.
 
-```python
-# Simple JSON
-obj = call_openai_structured(
-    prompt="Return JSON with name and age fields",
-    response_format={"type": "json_object"},
-    parse=True,
-)
-# obj: {"name": "...", "age": ...}
-
-# JSON Schema
-schema = {
-    "type": "json_schema",
-    "json_schema": {
-        "name": "person",
-        "strict": True,
-        "schema": {
-            "type": "object",
-            "properties": {
-                "name": {"type": "string"},
-                "age": {"type": "integer"},
-            },
-            "required": ["name", "age"],
-        },
-    },
-}
-obj = call_openai_structured(
-    prompt="Create a person object",
-    response_format=schema,
-    parse=True,
-)
-
-# Without parsing (get string)
-json_str = call_openai_structured(
-    prompt="Return JSON",
-    response_format={"type": "json_object"},
-    parse=False,
-)
-```
-
-### call_openai_web_search()
-
-**Purpose:** Web Search via Responses API.
-
-**Signature:**
+### call_openai_web_search
 
 ```python
 def call_openai_web_search(
@@ -297,8 +94,8 @@ def call_openai_web_search(
     system_prompt: str | None = None,
     messages: list[Message] | None = None,
     model: str | None = None,
-    tool_choice: ToolChoice | str = ToolChoice.AUTO,
-    search_context_size: SearchContextSize | str = SearchContextSize.MEDIUM,
+    tool_choice: ToolChoice | str | None = None,
+    search_context_size: SearchContextSize | str | None = None,
     user_location: dict[str, Any] | None = None,
     include_sources: bool = False,
     return_raw: bool = False,
@@ -307,600 +104,150 @@ def call_openai_web_search(
     config_path: str | Path | None = None,
     client: OpenAIClient | None = None,
     **kwargs: Any,
-) -> str | Any
+) -> str | Any: ...
 ```
 
-**Parameters:**
-- All parameters from `call_openai()`, except `stream`
-- `tool_choice: ToolChoice | str` — search strategy (`"auto"`, `"required"`, `"none"`)
-- `search_context_size: SearchContextSize | str` — context size (`"low"`, `"medium"`, `"high"`)
-- `user_location: dict[str, Any] | None` — user location for personalization
-- `include_sources: bool` — include sources in response
-- `return_raw: bool` — return raw object (for `extract_web_sources`)
+The model defaults to `web_search.model`, then the general configuration model when the search model is unset. `WebSearchConfig()` supplies `gpt-6.2-astra` by default.
 
-**Returns:**
-- `str` — if `return_raw=False` (response text)
-- `Any` — if `return_raw=True` (raw object for source extraction)
+Omitted `tool_choice`, `search_context_size`, and `user_location` inherit search configuration. Explicit options override it. Tool choice is `auto`, `required`, or `none`; context size is `low`, `medium`, or `high`. The client builds one `web_search` tool. `filters`, `external_web_access`, and `return_token_budget` kwargs are moved onto that tool object.
 
-**Examples:**
+`include_sources=True` adds `web_search_call.action.sources` to `include`. Use `return_raw=True` to access source metadata. `extract_web_sources(response)` reads the full source list; `extract_url_citations(response)` reads inline citation annotations. Neither helper fetches URLs.
 
-```python
-# Simple search
-result = call_openai_web_search("Latest news about Python 3.13")
+Search streaming and caller-supplied `tools` are rejected. `gpt-5-search-api` is not supported by this Responses-only path; select a Responses-compatible model instead.
 
-# Forced search
-result = call_openai_web_search(
-    "What's the weather in Moscow?",
-    tool_choice="required",
-    search_context_size="high",
-)
-
-# With source extraction
-from openai_client_module import extract_web_sources, extract_url_citations
-
-raw = call_openai_web_search(
-    "Python news",
-    return_raw=True,
-    include_sources=True,
-)
-sources = extract_web_sources(raw)
-citations = extract_url_citations(raw)
-```
-
-### call_openai_markdown()
-
-**Purpose:** Call with Markdown formatting.
-
-**Signature:**
+### call_openai_markdown
 
 ```python
 def call_openai_markdown(
     prompt: str | None = None,
     system_prompt: str | None = None,
     messages: list[Message] | None = None,
-    model: str | None = None,
-    temperature: float | None = None,
-    max_completion_tokens: int | None = None,
-    auto_model: bool = False,
-    resolve_snapshot: bool = False,
-    config: OpenAIConfig | None = None,
-    config_path: str | Path | None = None,
-    client: OpenAIClient | None = None,
     **kwargs: Any,
-) -> str
+) -> str: ...
 ```
 
-**Parameters:** Similar to `call_openai()`, but without `stream` and `return_raw`.
+Adds a Markdown instruction and returns text. Passing `response_format` in kwargs is rejected. This helper expects a string result; use `call_openai()` for streaming or raw responses.
 
-**Limitation:** If `response_format` is present in `kwargs`, raises `ValueError`.
+## Reusable client and streaming lifecycle
 
-**Returns:** `str` (Markdown text)
+Use `with openai_client(config=..., config_path=...) as client:` for repeated calls. This reuses connections for sequential requests; it does not submit an OpenAI Batch job. `OpenAIClient` exposes `call`, `call_structured`, `call_web_search`, and `close`.
 
-**Example:**
+A text stream starts its HTTP request on first iteration. The functional API also delays construction of an owned client until iteration. It closes the stream and owned client on exhaustion, explicit iterator closure, or failure. A client passed by the caller remains open.
 
 ```python
-markdown = call_openai_markdown("Write an article about Python")
+from contextlib import closing
+from openai_client_module import openai_client
+
+with openai_client() as client:
+    with closing(client.call("Explain iterators.", stream=True)) as parts:
+        for part in parts:
+            print(part, end="", flush=True)
 ```
 
----
+Text streams require `response.completed`. They raise for failed/incomplete responses, refusals, explicit error events, and termination without completion. A stream may already have yielded text before failing; do not treat that text as a successful complete answer. A plain `break` does not guarantee immediate iterator closure; use `closing` when stopping early.
 
-## Data Types
-
-### Message
-
-```python
-from typing import TypedDict
-
-class Message(TypedDict):
-    role: Literal["system", "user", "assistant"]
-    content: str
-```
-
-**Constraints:**
-- `role` — only `"system"`, `"user"`, `"assistant"`
-- `content` — strictly `str` (not list, not dict)
-
-### ModelInfo
-
-```python
-from dataclasses import dataclass
-
-@dataclass
-class ModelInfo:
-    alias: str  # e.g., "gpt-4o"
-    snapshot: str  # e.g., "gpt-4o-2024-11-20"
-    category: ModelCategory  # standard, search, deep_research
-    input_cost_per_m: float  # $ per 1M input tokens
-    output_cost_per_m: float  # $ per 1M output tokens
-```
-
-### RoutingConfig
-
-```python
-@dataclass
-class RoutingConfig:
-    default_cheap: str = "gpt-4o-mini"
-    default_capable: str = "gpt-4.1-mini"
-    token_threshold: int = 50000
-    instruction_chars_threshold: int = 2000
-    high_risk_keywords: list[str] = field(default_factory=lambda: [...])
-    force_capable_on_strict_schema: bool = True
-```
-
-### OpenAIConfig
+## Configuration types
 
 ```python
 @dataclass
 class OpenAIConfig:
-    model: str = "gpt-4o"
-    temperature: float = 0.7
+    api_key: str | None = None
+    model: str = "gpt-6.2-sol"
+    temperature: float | None = None
     max_completion_tokens: int | None = None
-    timeout: float = 60.0
+    timeout: float = 600.0
+    max_retries: int = 2
     base_url: str | None = None
     organization: str | None = None
-    max_retries: int = 3
-    retry_delay: float = 1.0
-    max_retry_delay: float = 60.0
-    web_search: WebSearchConfig = field(default_factory=WebSearchConfig)
-    api_key: str | None = None  # Ignored, taken from env
+    defaults: dict[str, Any] | None = None
+    web_search: WebSearchConfig | None = None
+    reasoning_effort: str | None = "medium"
+
+@dataclass
+class WebSearchConfig:
+    tool_choice: Literal["auto", "required", "none"] = "auto"
+    search_context_size: Literal["low", "medium", "high"] = "medium"
+    user_location: dict[str, Any] | None = None
+    model: str | None = "gpt-6.2-astra"
 ```
 
-### Enums
+`defaults` supplies extra Responses arguments; explicit call kwargs override matching keys. For temperature, precedence is an explicit call value, then non-null `config.temperature`, then `defaults.temperature`. Reasoning configuration uses the Responses `reasoning` object; the flat `reasoning_effort` convenience argument is translated to `reasoning.effort`. Set `config.reasoning_effort=None` to omit the configured default.
 
-```python
-class ToolChoice(StrEnum):
-    AUTO = "auto"
-    REQUIRED = "required"
-    NONE = "none"
+## Message and model types
 
-class SearchContextSize(StrEnum):
-    LOW = "low"
-    MEDIUM = "medium"
-    HIGH = "high"
+`Message` is a `TypedDict` with `role` (`system`, `developer`, `user`, `assistant`) and text `content`. The optional legacy `name` field is not transmitted.
 
-class ModelCategory(StrEnum):
-    STANDARD = "standard"
-    SEARCH = "search"
-    DEEP_RESEARCH = "deep_research"
+`ModelInfo` contains `snapshot`, `category`, input/output/cached-input prices per million tokens, `lifecycle`, `shutdown_date`, `supports_reasoning_effort_none`, and `notes`. Prices describe Standard short-context reference rates; they are not a full billing calculator and exclude cache-write, tool, tier, and long-context charges.
+
+## Model registry
+
+| State in the December 2026 registry | IDs | Client behavior |
+| --- | --- | --- |
+| Active text/reasoning | `gpt-6-luna`, `gpt-6.1-terra`, `gpt-6.1-sol`, `gpt-6.2-sol`, `gpt-6.2-astra` | Accepted, subject to API/account support |
+| Chat Completions search reference | `gpt-5-search-api` | Rejected by both call paths |
+| Deprecated; shutdown announced for January 14, 2027 | `gpt-4o`, `gpt-4o-mini`, `gpt-4.1`, `gpt-4.1-mini` | Warning, request allowed |
+| Shutdown | Registered search previews, deep-research models, `o3-mini`, `o4-mini` | `ValueError` before the request |
+
+Lifecycle lookup recognizes registry aliases and their exact registered snapshots, including after `resolve_snapshot=True`. Unknown model IDs are passed to the SDK; this registry is not an exhaustive allowlist or a live model-discovery service. Lifecycle states are static and must be maintained as models retire.
+
+`MODELS_ALL`, `MODELS_STANDARD`, `MODELS_SEARCH`, and `MODELS_DEEP_RESEARCH` are alias-to-snapshot maps. Their category names do not guarantee that every listed model is callable. `warn_model_lifecycle()` logs lifecycle information.
+
+## Routing
+
+`choose_model(system_prompt="", user_prompt="", attachments_text="", *, strict_schema=False, cfg=RoutingConfig())` applies these rules in order:
+
+1. Estimated tokens at or above `token_threshold`: capable model.
+2. `strict_schema` with `force_capable_on_strict_schema`: capable model.
+3. At least two configured keyword hits in an instruction block of sufficient length: capable model.
+4. Otherwise: cheap model.
+
+Defaults are `gpt-6-luna`, `gpt-6.2-sol`, `token_threshold=922001`, and `instruction_chars_threshold=1800`. The wrapper treats the presence of `response_format` or `text` call arguments as an output-format routing signal; it does not inspect schema complexity.
+
+The default token threshold is above the documented 922000-token maximum input of both routing models. It is not a context-limit validator. `estimate_tokens()` is a character-based heuristic (ASCII about four characters/token, other characters about two); it is not a tokenizer. Lower the threshold in a custom `RoutingConfig` if length should affect your policy. Routing to the capable model does not increase these models' documented input window.
+
+Equivalent prompt/system-prompt and message-list inputs use the same routing logic. System/developer and user text contribute to instruction complexity; assistant history contributes to the total token estimate.
+
+`maybe_escalate(text, strict_schema=True)` returns the capable model when JSON parsing fails, otherwise `None`. It does not validate JSON against a schema.
+
+## Errors and unsupported parameters
+
+The OpenAI SDK owns transport retries. `max_retries=2` means up to two additional attempts; no application retry loop wraps them. Streaming is not restarted after text has been delivered. `timeout=600.0` configures the SDK timeout, not an overall wall-clock deadline across retries.
+
+| Condition | Behavior |
+| --- | --- |
+| Invalid messages, conflicting formats, or forbidden text-mode tools | `ValueError` |
+| Failed/incomplete response, refusal, missing completion, or empty text | `ValueError` in text mode |
+| Explicit stream error event | `RuntimeError`, or an SDK exception if the SDK handles it first |
+| Invalid JSON | `ValueError` from `parse_json`, including a response snippet |
+| API/connection error | SDK exception propagates |
+| `background=True` without `return_raw=True` | `ValueError`; no polling is implemented |
+| Shutdown model or Chat Completions search model | `ValueError` before a request |
+| Chat-only `n`, `seed`, `stop`, penalties, `logit_bias`, `logprobs` | `ValueError` |
+| Sampling parameters on registered active GPT-6 with effort other than `none` | `ValueError` |
+| Effort `none` on a registered model that disallows it | `ValueError` |
+
+Plain text mode rejects tools, tool choice, function calling, and audio-related kwargs. Raw mode bypasses the text-only guard, but callers must handle tool events/results themselves. `prompt_cache_options` can be passed through to the SDK. See the current prompt-caching guide before using legacy cache parameters.
+
+## CLI and verification
+
+Run the CLI from the parent of the importable package directory:
+
+```bash
+python -m openai_client_module.openai_api "Explain decorators"
+python -m openai_client_module.openai_api --search "Latest Python news"
+python -m openai_client_module.openai_api --json "Return JSON with a greeting"
 ```
 
----
+The CLI uses Markdown, search, or legacy JSON-object mode respectively. Live commands require credentials and incur API usage.
 
-## Model Registries
+Run offline tests from the module directory with `python -B -m unittest discover -s tests -v`. The 25 tests cover streaming and cleanup, search configuration, routing and escalation, snapshots, request formatting, and the Python 3.10 enum fallback. Verified with Python 3.12.3, OpenAI SDK 3.66.0, and PyYAML 6.0.4. No live API or native Python 3.10 run was performed.
 
-### MODELS_REGISTRY
+## Official references
 
-```python
-MODELS_REGISTRY: dict[str, ModelInfo]
-```
+Checked December 8, 2026:
 
-Complete registry of all models: `{alias: ModelInfo}`.
-
-**Example:**
-
-```python
-from openai_client_module import MODELS_REGISTRY
-
-info = MODELS_REGISTRY["gpt-4o"]
-print(info.snapshot)  # "gpt-4o-2024-11-20"
-print(info.category)  # ModelCategory.STANDARD
-print(info.input_cost_per_m)  # 2.5
-```
-
-### MODELS_ALL
-
-```python
-MODELS_ALL: dict[str, str]  # {alias: snapshot}
-```
-
-Backward compatibility: `{"gpt-4o": "gpt-4o-2024-11-20", ...}`
-
-### MODELS_STANDARD, MODELS_SEARCH, MODELS_DEEP_RESEARCH
-
-```python
-MODELS_STANDARD: dict[str, str]  # Standard models
-MODELS_SEARCH: dict[str, str]  # Search models
-MODELS_DEEP_RESEARCH: dict[str, str]  # Deep Research models
-```
-
----
-
-## Model Routing
-
-### choose_model()
-
-**Signature:**
-
-```python
-def choose_model(
-    system_prompt: str = "",
-    user_prompt: str = "",
-    attachments_text: str = "",
-    *,
-    strict_schema: bool = False,
-    cfg: RoutingConfig = _DEFAULT_ROUTING_CONFIG,
-) -> str
-```
-
-**Selection Logic:**
-1. If `estimate_tokens(...) >= cfg.token_threshold` → `cfg.default_capable`
-2. If `strict_schema and cfg.force_capable_on_strict_schema` → `cfg.default_capable`
-3. If `keyword_hits >= 2` → `cfg.default_capable`
-4. Otherwise → `cfg.default_cheap`
-
-**Returns:** `str` (model alias)
-
-### maybe_escalate()
-
-**Signature:**
-
-```python
-def maybe_escalate(
-    output_text: str,
-    strict_schema: bool = False,
-    cfg: RoutingConfig = _DEFAULT_ROUTING_CONFIG,
-) -> str | None
-```
-
-**Logic:** If JSON is invalid and `strict_schema=True`, returns `cfg.default_capable`, otherwise `None`.
-
-### estimate_tokens()
-
-**Signature:**
-
-```python
-def estimate_tokens(text: str) -> int
-```
-
-**Formula:** `len(text) // 4` (rough estimate: ~4 characters = 1 token)
-
----
-
-## Helpers
-
-### parse_json()
-
-**Signature:**
-
-```python
-def parse_json(text: str, *, max_error_snippet: int = 400) -> Any
-```
-
-**Purpose:** JSON parsing with error diagnostics.
-
-**Raises:** `ValueError` if JSON is invalid (with text snippet in message).
-
-### extract_web_sources()
-
-**Signature:**
-
-```python
-def extract_web_sources(response: Any) -> list[dict[str, Any]]
-```
-
-**Purpose:** Extract sources from Web Search response.
-
-**Returns:** `list[dict]` with fields `title`, `url`, etc.
-
-### extract_url_citations()
-
-**Signature:**
-
-```python
-def extract_url_citations(response: Any) -> list[dict[str, Any]]
-```
-
-**Purpose:** Extract URL citations from response.
-
----
-
-## OpenAIClient Class
-
-### Initialization
-
-```python
-client = OpenAIClient(
-    config: OpenAIConfig | None = None,
-    config_path: str | Path | None = None,
-)
-```
-
-### Methods
-
-```python
-# Chat Completions
-def call(
-    self,
-    prompt: str | None = None,
-    system_prompt: str | None = None,
-    messages: list[Message] | None = None,
-    model: str | None = None,
-    stream: bool = False,
-    auto_model: bool = False,
-    resolve_snapshot: bool = False,
-    return_raw: bool = False,
-    **kwargs: Any,
-) -> str | Iterator[str] | Any
-
-# Structured Outputs
-def call_structured(
-    self,
-    prompt: str | None = None,
-    system_prompt: str | None = None,
-    messages: list[Message] | None = None,
-    response_format: dict[str, Any],
-    parse: bool = True,
-    model: str | None = None,
-    auto_model: bool = False,
-    resolve_snapshot: bool = False,
-    **kwargs: Any,
-) -> dict | list | str
-
-# Web Search
-def call_web_search(
-    self,
-    prompt: str | None = None,
-    system_prompt: str | None = None,
-    messages: list[Message] | None = None,
-    model: str | None = None,
-    tool_choice: str = "auto",
-    search_context_size: str = "medium",
-    user_location: dict[str, Any] | None = None,
-    include_sources: bool = False,
-    return_raw: bool = False,
-    resolve_snapshot: bool = False,
-    **kwargs: Any,
-) -> str | Any
-
-# Close client
-def close(self) -> None
-```
-
-### Context Manager
-
-```python
-from openai_client_module import openai_client
-
-with openai_client() as client:
-    result1 = client.call("Prompt 1")
-    result2 = client.call("Prompt 2")
-    # Client is automatically closed
-```
-
----
-
-## Configuration
-
-### Settings Priority
-
-1. Function parameters (highest)
-2. YAML configuration (`openai_config.yaml`)
-3. Environment variables
-4. Default values (lowest)
-
-### Configuration File Search
-
-```python
-import os
-from pathlib import Path
-
-# Search order:
-config_paths = [
-    os.getenv("OPENAI_CONFIG_PATH"),  # 1. Environment variable
-    Path.cwd() / "openai_config.yaml",  # 2. Current directory
-    Path(__file__).parent / "openai_config.yaml",  # 3. Module directory
-]
-```
-
-### YAML Format
-
-```yaml
-model: "gpt-4o"
-temperature: 0.7
-max_completion_tokens: null
-timeout: 60.0
-max_retries: 3
-retry_delay: 1.0
-max_retry_delay: 60.0
-
-web_search:
-  tool_choice: "auto"
-  search_context_size: "medium"
-```
-
-### Loading Configuration
-
-```python
-from openai_client_module import OpenAIConfig
-
-# From YAML
-config = OpenAIConfig.from_yaml("path/to/config.yaml")
-
-# Programmatically
-config = OpenAIConfig(
-    model="gpt-4o-mini",
-    temperature=0.5,
-    max_retries=5,
-)
-```
-
----
-
-## Error Handling
-
-### Exception Types
-
-```python
-from openai import (
-    RateLimitError,
-    APIConnectionError,
-    APIError,
-    APITimeoutError,
-    APIStatusError,
-)
-```
-
-### Retry Logic
-
-The module automatically retries the following errors:
-- `RateLimitError` — rate limit exceeded
-- `APIConnectionError` — network issues
-- `APITimeoutError` — request timeout
-- `APIStatusError` — if `status_code in {429, 500, 502, 503, 504}`
-
-**Retry parameters:**
-- `max_retries` — number of attempts (default 3)
-- `retry_delay` — base delay (default 1.0 sec)
-- `max_retry_delay` — upper delay limit (default 60.0 sec)
-
-**Delay formula:** `min(retry_delay * (2 ** attempt) + jitter, max_retry_delay)`
-
-### Parameter Validation
-
-The module validates input parameters:
-
-```python
-# Forbidden parameters in text-only mode:
-_FORBIDDEN_TEXT_KWARGS = {
-    "tools", "tool_choice", "parallel_tool_calls",
-    "prompt_cache_key", "prompt_cache_retention",
-}
-
-# Allowed roles:
-_ALLOWED_ROLES = {"system", "user", "assistant"}
-```
-
-**Raises:** `ValueError` on constraint violation.
-
----
-
-## Limitations
-
-| Limitation | Where checked | Exception |
-|------------|---------------|-----------|
-| Tool-calling forbidden | `_validate_text_only()` | `ValueError` |
-| `response_format` incompatible with markdown | `call_openai_markdown()` | `ValueError` |
-| Invalid role in `Message` | `_validate_text_only()` | `ValueError` |
-| `content` not `str` in `Message` | `_validate_text_only()` | `ValueError` |
-| `max_retries: 0` in SDK | `_execute_with_retry()` | Uses own retry logic |
-
----
-
-## Dependency Graph
-
-```
-openai_types.py     ← no dependencies
-       ↓
-openai_config.py    ← no dependencies
-       ↓
-openai_client.py    ← types, config, openai SDK
-       ↓
-openai_api.py       ← types, config, client
-```
-
-**No circular dependencies.**
-
----
-
-## Usage Examples for Agents
-
-> **AGENT INSTRUCTIONS:** Use the examples below as templates for code generation.  
-> All examples are verified and work when conditions from "Agent Instructions: Module Connection" are met.
-
-### Minimal Working Example
-
-```python
-import os
-os.environ["OPENAI_API_KEY"] = "sk-..."
-
-from openai_client_module import call_openai
-result = call_openai("The Ultimate Question of Life, the Universe, and Everything?")
-print(result)
-```
-
-### Batch Operations
-
-```python
-from openai_client_module import openai_client
-
-prompts = ["Prompt 1", "Prompt 2", "Prompt 3"]
-results = []
-
-with openai_client() as client:
-    for prompt in prompts:
-        result = client.call(prompt)
-        results.append(result)
-```
-
-### Structured Outputs with Error Handling
-
-```python
-from openai_client_module import call_openai_structured, parse_json
-
-try:
-    obj = call_openai_structured(
-        prompt="Return JSON",
-        response_format={"type": "json_object"},
-        parse=True,
-    )
-except ValueError as e:
-    # JSON parsing error
-    print(f"Error: {e}")
-```
-
-### Web Search with Sources
-
-```python
-from openai_client_module import (
-    call_openai_web_search,
-    extract_web_sources,
-    extract_url_citations,
-)
-
-raw = call_openai_web_search(
-    "Python news",
-    return_raw=True,
-    include_sources=True,
-)
-
-sources = extract_web_sources(raw)
-citations = extract_url_citations(raw)
-
-for source in sources:
-    print(f"{source.get('title')}: {source.get('url')}")
-```
-
----
-
-## Exported Components
-
-Full list available in `__init__.py`:
-
-```python
-__all__ = [
-    # Types
-    "ToolChoice", "SearchContextSize", "ModelCategory",
-    "Message", "ModelInfo",
-    # Registries
-    "MODELS_REGISTRY", "MODELS_ALL", "MODELS_STANDARD",
-    "MODELS_SEARCH", "MODELS_DEEP_RESEARCH",
-    # Routing
-    "RoutingConfig", "choose_model", "maybe_escalate", "estimate_tokens",
-    # Configuration
-    "WebSearchConfig", "OpenAIConfig",
-    # Client
-    "OpenAIClient", "openai_client",
-    # Functional API
-    "call_openai", "call_openai_structured",
-    "call_openai_web_search", "call_openai_markdown",
-    # Helpers
-    "extract_web_sources", "extract_url_citations", "parse_json",
-]
-```
-
----
-
-## See Also
-
-- `openai_config.yaml` — configuration example
-- `README.md` — usage examples for users
+- [Responses migration](https://developers.openai.com/api/docs/guides/migrate-to-responses): request and output formats.
+- [Using GPT-6.2](https://developers.openai.com/api/docs/guides/latest-model): reasoning and parameter compatibility.
+- [Prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching): reusable instructions and cache eligibility.
+- [Web search](https://developers.openai.com/api/docs/guides/tools-web-search): tools, sources, and options.
+- [Deprecations](https://developers.openai.com/api/docs/deprecations): model shutdown schedules.

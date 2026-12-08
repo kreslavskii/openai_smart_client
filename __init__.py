@@ -44,6 +44,7 @@ from .openai_types import (
     Message,
     ModelCategory,
     ModelInfo,
+    ModelLifecycle,
     RoutingConfig,
     SearchContextSize,
     ToolChoice,
@@ -52,6 +53,7 @@ from .openai_types import (
     extract_url_citations,
     extract_web_sources,
     maybe_escalate,
+    warn_model_lifecycle,
 )
 
 __all__ = [
@@ -59,6 +61,7 @@ __all__ = [
     "ToolChoice",
     "SearchContextSize",
     "ModelCategory",
+    "ModelLifecycle",
     "Message",
     "ModelInfo",
     # Registries
@@ -67,6 +70,7 @@ __all__ = [
     "MODELS_STANDARD",
     "MODELS_SEARCH",
     "MODELS_DEEP_RESEARCH",
+    "warn_model_lifecycle",
     # Routing
     "RoutingConfig",
     "choose_model",
@@ -90,4 +94,4 @@ __all__ = [
     "parse_json",
 ]
 
-__version__ = "1.0.0"
+__version__ = "2.0.1"

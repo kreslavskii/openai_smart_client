@@ -1,24 +1,19 @@
-"""OpenAI API client (OpenAIClient class and context manager)."""
+"""OpenAI API client (OpenAIClient class and context manager).
+
+Text, structured output, and web search all go through the Responses API.
+"""
 
 from __future__ import annotations
 
 import logging
 import os
-import random
-import time
+import warnings
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator, Literal, overload
 
 try:
-    from openai import (
-        APIConnectionError,
-        APIError,
-        APIStatusError,
-        APITimeoutError,
-        OpenAI,
-        RateLimitError,
-    )
+    from openai import OpenAI
 except ImportError as err:
     raise ImportError(
         "The openai library is not installed. Install it: pip install openai"
@@ -35,20 +30,195 @@ from .openai_config import (
 from .openai_types import (
     _ALLOWED_ROLES,
     _FORBIDDEN_TEXT_KWARGS,
-    _RETRYABLE_STATUS_CODES,
+    _get_model_info,
+    _REASONING_SAMPLING_PARAMS,
+    _RESPONSES_REJECTED_CHAT_PARAMS,
     MODELS_REGISTRY,
     Message,
+    ModelCategory,
+    ModelLifecycle,
     SearchContextSize,
     ToolChoice,
     choose_model,
+    maybe_escalate,
+    warn_model_lifecycle,
 )
 
 logger = logging.getLogger(__name__)
 
+# Tool fields the web-search guide places on the tool object, not the request.
+_WEB_SEARCH_TOOL_KEYS = ("filters", "external_web_access", "return_token_budget")
+
 
 # =============================================================================
-# Helper Functions
+# Request shaping
 # =============================================================================
+
+
+def response_format_to_text_format(response_format: dict[str, Any]) -> dict[str, Any]:
+    """Map a Chat Completions response_format object to Responses text.format.
+
+    Chat Completions nests name/strict/schema under ``json_schema``.
+    Responses puts those fields on ``text.format`` directly.
+    """
+    if not isinstance(response_format, dict):
+        raise ValueError("response_format must be a dict")
+
+    fmt_type = response_format.get("type")
+    if fmt_type == "json_object":
+        return {"type": "json_object"}
+    if fmt_type == "text":
+        return {"type": "text"}
+    if fmt_type != "json_schema":
+        raise ValueError(f"Unsupported response_format type: {fmt_type!r}")
+
+    inner = response_format.get("json_schema")
+    source = inner if isinstance(inner, dict) else response_format
+    name = source.get("name")
+    schema = source.get("schema")
+    if not isinstance(name, str) or not name:
+        raise ValueError("json_schema response_format requires name")
+    if not isinstance(schema, dict):
+        raise ValueError("json_schema response_format requires schema")
+
+    result: dict[str, Any] = {
+        "type": "json_schema",
+        "name": name,
+        "schema": schema,
+    }
+    if "strict" in source:
+        result["strict"] = source["strict"]
+    if "description" in source:
+        result["description"] = source["description"]
+    return result
+
+
+def split_instructions(
+    messages: list[Message],
+) -> tuple[None, list[dict[str, Any]]]:
+    """Keep reusable guidance in input, mapping system to developer messages.
+
+    The first tuple element is retained for compatibility. Request-specific
+    instructions can still be passed through the top-level instructions kwarg.
+    """
+    items: list[dict[str, Any]] = []
+    for i, message in enumerate(messages):
+        if not isinstance(message, dict):
+            raise ValueError(f"messages[{i}] must be dict")
+        role = message.get("role")
+        if role not in _ALLOWED_ROLES:
+            raise ValueError(
+                f"messages[{i}].role must be one of {sorted(_ALLOWED_ROLES)}"
+            )
+        items.append({
+            "role": "developer" if role == "system" else role,
+            "content": message.get("content"),
+        })
+
+    if not any(item["role"] in {"user", "assistant"} for item in items):
+        raise ValueError(
+            "Must specify a user prompt or at least one user or assistant message"
+        )
+    return None, items
+
+
+def _choose_model_for_messages(messages: list[Message], *, strict_schema: bool) -> str:
+    """Route equivalent transcripts identically, preserving instruction roles."""
+    by_role: dict[str, list[str]] = {role: [] for role in _ALLOWED_ROLES}
+    for message in messages:
+        if isinstance(message, dict) and isinstance(message.get("content"), str):
+            role = message.get("role")
+            if role in by_role:
+                by_role[role].append(message["content"])
+    return choose_model(
+        system_prompt="\n".join(by_role["system"] + by_role["developer"]),
+        user_prompt="\n".join(by_role["user"]),
+        attachments_text="\n".join(by_role["assistant"]),
+        strict_schema=strict_schema,
+    )
+
+
+def _refusal_text(response: Any) -> str | None:
+    output = getattr(response, "output", None) or []
+    for item in output:
+        content = getattr(item, "content", None)
+        if not isinstance(content, list):
+            continue
+        for part in content:
+            if getattr(part, "type", None) == "refusal":
+                refusal = getattr(part, "refusal", None)
+                if isinstance(refusal, str) and refusal:
+                    return refusal
+    return None
+
+
+def completed_output_text(response: Any) -> str:
+    """Return SDK ``output_text`` from a finished response."""
+    status = getattr(response, "status", None)
+    if status == "incomplete":
+        details = getattr(response, "incomplete_details", None)
+        reason = getattr(details, "reason", None) if details is not None else None
+        raise ValueError(f"Response incomplete ({reason})")
+    if status == "failed":
+        error = getattr(response, "error", None)
+        raise ValueError(f"Response failed: {getattr(error, 'message', None) or error}")
+    if status not in (None, "completed"):
+        raise ValueError(
+            f"Response is not completed (status={status}). "
+            "This client does not poll background jobs. Pass return_raw=True."
+        )
+
+    text = getattr(response, "output_text", None)
+    if isinstance(text, str) and text:
+        return text
+
+    refusal = _refusal_text(response)
+    if refusal:
+        raise ValueError(f"Model refusal: {refusal}")
+
+    output = getattr(response, "output", None) or []
+    texts: list[str] = []
+    for item in output:
+        if getattr(item, "type", None) != "message":
+            continue
+        content = getattr(item, "content", None)
+        if isinstance(content, list):
+            for part in content:
+                if getattr(part, "type", None) == "output_text":
+                    part_text = getattr(part, "text", "")
+                    if part_text:
+                        texts.append(part_text)
+        elif isinstance(content, str) and content:
+            texts.append(content)
+    if texts:
+        return "\n".join(texts)
+    raise ValueError("Response contains no output text")
+
+
+def iter_output_text_deltas(stream: Any) -> Iterator[str]:
+    """Yield text, validate the terminal response, and always close the stream."""
+    completed = False
+    try:
+        for event in stream:
+            event_type = getattr(event, "type", None)
+            if event_type == "response.output_text.delta":
+                delta = getattr(event, "delta", None)
+                if delta:
+                    yield delta
+            elif event_type in {
+                "response.completed", "response.incomplete", "response.failed"
+            }:
+                completed_output_text(event.response)
+                completed = event_type == "response.completed"
+            elif event_type == "response.refusal.done":
+                raise ValueError(f"Model refusal: {event.refusal}")
+            elif event_type == "error":
+                message = getattr(event, "message", None) or "Responses stream error"
+                raise RuntimeError(message)
+        if not completed:
+            raise ValueError("Response stream ended without response.completed")
+    finally:
+        stream.close()
 
 
 def _get_or_create_client(
@@ -56,17 +226,7 @@ def _get_or_create_client(
     config: OpenAIConfig | None,
     config_path: str | Path | None,
 ) -> tuple["OpenAIClient", bool]:
-    """Return (client, own_client) for lifecycle management.
-
-    Args:
-        client: Reusable client (if provided).
-        config: Configuration for creating new client.
-        config_path: Path to YAML configuration file.
-
-    Returns:
-        Tuple (client, own_client), where own_client=True means
-        the client was created internally and should be closed.
-    """
+    """Return (client, own_client) for lifecycle management."""
     if client is not None:
         return client, False
     resolved = _resolve_config(config, config_path)
@@ -79,7 +239,7 @@ def _get_or_create_client(
 
 
 class OpenAIClient:
-    """Client for working with OpenAI API."""
+    """Client for the OpenAI Responses API."""
 
     def __init__(self, config: OpenAIConfig | None = None):
         """Initialize OpenAI client.
@@ -102,9 +262,8 @@ class OpenAIClient:
         client_kwargs: dict[str, Any] = {
             "api_key": api_key,
             "timeout": self.config.timeout,
-            "max_retries": 0,  # Disable SDK retry, use our own
+            "max_retries": max(0, int(self.config.max_retries)),
         }
-
         if self.config.base_url:
             client_kwargs["base_url"] = self.config.base_url
         if self.config.organization:
@@ -119,38 +278,120 @@ class OpenAIClient:
         except Exception:
             pass
 
-    def _merge_params(self, kwargs: dict[str, Any]) -> dict[str, Any]:
-        """Merge parameters: kwargs > defaults > config."""
-        defaults = self.config.defaults or {}
-        result = {
-            **defaults,
-            "model": self.config.model,
-            "temperature": self.config.temperature,
-            **kwargs,
-        }
-        if self.config.max_completion_tokens is not None:
-            result.setdefault(
-                "max_completion_tokens", self.config.max_completion_tokens
+    def _prepare_responses_params(self, kwargs: dict[str, Any]) -> dict[str, Any]:
+        """Build a Responses request. kwargs override config and defaults."""
+        params: dict[str, Any] = {**(self.config.defaults or {}), **kwargs}
+        params.setdefault("model", self.config.model)
+
+        if "max_tokens" in params:
+            warnings.warn(
+                "max_tokens is deprecated, use max_completion_tokens",
+                DeprecationWarning,
+                stacklevel=3,
+            )
+            legacy_tokens = params.pop("max_tokens")
+            params.setdefault("max_completion_tokens", legacy_tokens)
+
+        legacy_max = params.pop("max_completion_tokens", None)
+        if legacy_max is not None:
+            params.setdefault("max_output_tokens", legacy_max)
+        elif self.config.max_completion_tokens is not None:
+            params.setdefault(
+                "max_output_tokens", self.config.max_completion_tokens
             )
 
-        # Model validation
-        model = result.get("model", self.config.model)
-        if model not in MODELS_REGISTRY:
-            if not any(model.startswith(p) for p in ("gpt-", "o3-", "o4-", "ft:")):
-                logger.warning("Unknown model: %s (possible typo)", model)
+        if "temperature" not in kwargs:
+            if self.config.temperature is not None:
+                params["temperature"] = self.config.temperature
 
-        return result
+        if "response_format" in params:
+            if "text" in params:
+                raise ValueError("Pass either response_format or text, not both")
+            params["text"] = {
+                "format": response_format_to_text_format(params.pop("response_format"))
+            }
+
+        if "reasoning_effort" in params:
+            flat_effort = params.pop("reasoning_effort")
+            reasoning = dict(params.get("reasoning") or {})
+            if flat_effort is not None:
+                reasoning.setdefault("effort", flat_effort)
+            if reasoning:
+                params["reasoning"] = reasoning
+            else:
+                params.pop("reasoning", None)
+
+        model = params.get("model")
+        info = _get_model_info(model) if isinstance(model, str) else None
+        apply_reasoning = (
+            info is not None
+            and info.lifecycle == ModelLifecycle.ACTIVE
+            and info.category in {ModelCategory.STANDARD, ModelCategory.RESEARCH}
+        )
+        reasoning = params.get("reasoning")
+        reasoning = dict(reasoning) if isinstance(reasoning, dict) else {}
+        if apply_reasoning and self.config.reasoning_effort:
+            reasoning.setdefault("effort", self.config.reasoning_effort)
+        if reasoning:
+            params["reasoning"] = reasoning
+        effort = reasoning.get("effort")
+
+        if (
+            effort == "none"
+            and info is not None
+            and apply_reasoning
+            and not info.supports_reasoning_effort_none
+        ):
+            raise ValueError(
+                f"{model} rejects reasoning effort none. Use low or higher."
+            )
+
+        sampling = _REASONING_SAMPLING_PARAMS.intersection(params)
+        if apply_reasoning and effort != "none" and sampling:
+            raise ValueError(
+                "Omit temperature, top_p, and top_logprobs when reasoning "
+                f"effort is not none. Got {sorted(sampling)}."
+            )
+
+        include = params.get("include") or []
+        if (
+            apply_reasoning
+            and effort != "none"
+            and "message.output_text.logprobs" in include
+        ):
+            raise ValueError(
+                "Remove message.output_text.logprobs from include when "
+                "reasoning effort is not none."
+            )
+
+        rejected = _RESPONSES_REJECTED_CHAT_PARAMS.intersection(params)
+        if rejected:
+            raise ValueError(
+                f"Not part of the Responses API: {sorted(rejected)}."
+            )
+        return params
+
+    def _reject_unusable_model(self, model: str) -> None:
+        warn_model_lifecycle(model)
+        info = _get_model_info(model)
+        if info is None:
+            return
+        if info.lifecycle == ModelLifecycle.SHUTDOWN:
+            raise ValueError(
+                f"Model {model} shut down on {info.shutdown_date}. {info.notes}"
+            )
+        if info.category == ModelCategory.SEARCH:
+            raise ValueError(
+                f"{model} is a Chat Completions search model. "
+                "Use call_web_search()."
+            )
 
     def _validate_text_only(
         self,
         messages: list[Message],
         request_params: dict[str, Any],
     ) -> None:
-        """Validate 'text-only' mode.
-
-        Forbids tool-calling/multimodal parameters.
-        Checks that each message has content=str.
-        """
+        """Forbid tool parameters and require string message content."""
         forbidden = _FORBIDDEN_TEXT_KWARGS.intersection(request_params.keys())
         if forbidden:
             raise ValueError(
@@ -158,15 +399,10 @@ class OpenAIClient:
                 "Use call_web_search() for tools or return_raw=True."
             )
 
-        for i, m in enumerate(messages):
-            if not isinstance(m, dict):
+        for i, message in enumerate(messages):
+            if not isinstance(message, dict):
                 raise ValueError(f"messages[{i}] must be dict")
-            role = m.get("role")
-            if role not in _ALLOWED_ROLES:
-                raise ValueError(
-                    f"messages[{i}].role must be one of {sorted(_ALLOWED_ROLES)}"
-                )
-            content = m.get("content")
+            content = message.get("content")
             if not isinstance(content, str):
                 raise ValueError(
                     f"messages[{i}].content must be string (text-only mode)"
@@ -178,19 +414,7 @@ class OpenAIClient:
         system_prompt: str | None = None,
         messages: list[Message] | None = None,
     ) -> list[Message]:
-        """Build messages list.
-
-        Args:
-            prompt: User prompt.
-            system_prompt: System prompt.
-            messages: Ready message list.
-
-        Returns:
-            Message list for API.
-
-        Raises:
-            ValueError: Invalid parameters.
-        """
+        """Build a message list from a prompt or an existing transcript."""
         if messages is not None:
             return messages
 
@@ -199,82 +423,19 @@ class OpenAIClient:
             result.append({"role": "system", "content": system_prompt})
         if prompt:
             result.append({"role": "user", "content": prompt})
-
         if not result:
             raise ValueError(
                 "Must specify prompt or messages with at least one message"
             )
         return result
 
-    def _calc_wait_time(self, attempt: int) -> float:
-        """Calculate wait time for retry with jitter."""
-        base = self.config.retry_delay * (2**attempt)
-        base = min(base, self.config.max_retry_delay)
-        jitter = 1.0 + random.random() * 0.1  # +0-10%
-        return base * jitter
-
-    def _execute_with_retry(
-        self,
-        request_params: dict[str, Any],
-        use_responses_api: bool = False,
-    ) -> Any:
-        """Execute request with retry logic.
-
-        Args:
-            request_params: Request parameters.
-            use_responses_api: Use Responses API instead of Chat Completions.
-
-        Returns:
-            API response.
-
-        Raises:
-            RateLimitError: Rate limit exceeded.
-            APIConnectionError: Connection error.
-            APITimeoutError: Request timeout.
-            APIStatusError: HTTP status error.
-            APIError: API error.
-        """
-        attempts = max(1, int(self.config.max_retries))
-        for attempt in range(attempts):
-            try:
-                if use_responses_api:
-                    return self.client.responses.create(**request_params)
-                return self.client.chat.completions.create(**request_params)
-            except (RateLimitError, APIConnectionError, APITimeoutError) as e:
-                if attempt == attempts - 1:
-                    logger.error("All %d retries exhausted: %s", attempts, e)
-                    raise
-                wait_time = self._calc_wait_time(attempt)
-                logger.warning(
-                    "Retry %d/%d in %.2fs (%s): %s",
-                    attempt + 1,
-                    attempts,
-                    wait_time,
-                    type(e).__name__,
-                    e,
-                )
-                time.sleep(wait_time)
-            except APIStatusError as e:
-                status = getattr(e, "status_code", None)
-                if status not in _RETRYABLE_STATUS_CODES:
-                    raise
-                if attempt == attempts - 1:
-                    logger.error(
-                        "All %d retries exhausted (HTTP %s)",
-                        attempts,
-                        status,
-                    )
-                    raise
-                wait_time = self._calc_wait_time(attempt)
-                logger.warning(
-                    "Retry %d/%d in %.2fs (HTTP %s)",
-                    attempt + 1,
-                    attempts,
-                    wait_time,
-                    status,
-                )
-                time.sleep(wait_time)
-        raise RuntimeError("Unreachable")
+    def _create(self, params: dict[str, Any], *, return_raw: bool) -> Any:
+        if params.get("background") and not return_raw:
+            raise ValueError(
+                "background=True is not polled by this client. "
+                "Pass return_raw=True and continue the job yourself."
+            )
+        return self.client.responses.create(**params)
 
     @overload
     def call(
@@ -329,91 +490,64 @@ class OpenAIClient:
         resolve_snapshot: bool = False,
         **kwargs: Any,
     ) -> str | Iterator[str] | Any:
-        """Call OpenAI model via Chat Completions API.
+        """Call a model through the Responses API.
+
+        System text becomes a cacheable developer message in ``input``.
+        ``max_completion_tokens`` is sent as ``max_output_tokens``. A ``response_format``
+        is translated to ``text.format``.
 
         Args:
             prompt: User prompt.
-            system_prompt: System prompt.
+            system_prompt: Reusable developer guidance at the start of input.
             messages: Message list (alternative to prompt/system_prompt).
-            stream: If True, returns iterator.
-            return_raw: If True, returns raw response object.
-            auto_model: Automatic model selection based on request complexity.
-            resolve_snapshot: Replace model alias with snapshot (determinism).
-            **kwargs: All OpenAI Chat Completions API parameters.
+            stream: If True, returns an iterator of text deltas.
+            return_raw: If True, returns the raw response or stream.
+            auto_model: Choose gpt-6-luna or gpt-6.2-sol from the prompt.
+            resolve_snapshot: Replace a registry alias with its snapshot.
+            **kwargs: Responses API parameters.
 
         Returns:
-            Response text, iterator if stream=True, or raw object if return_raw=True.
+            Response text, an iterator of text deltas, or the raw object.
 
         Raises:
-            ValueError: Invalid parameters or response contains tool_calls.
-            APIError: OpenAI API error.
-
-        See Also:
-            https://platform.openai.com/docs/api-reference/chat/create
+            ValueError: Invalid parameters, a shutdown model, or empty output.
         """
-        # Build messages once
         msgs = self._build_messages(prompt, system_prompt, messages)
 
-        # Auto model selection (uses already built msgs)
         if auto_model and "model" not in kwargs:
-            strict = "response_format" in kwargs
-            if messages is None:
-                # Pass only original prompts (no duplication)
-                kwargs["model"] = choose_model(
-                    system_prompt=system_prompt or "",
-                    user_prompt=prompt or "",
-                    strict_schema=strict,
-                )
-            else:
-                # Pass full text as attachments_text (no duplication)
-                full_text = "\n".join(m.get("content", "") for m in msgs)
-                kwargs["model"] = choose_model(
-                    attachments_text=full_text,
-                    strict_schema=strict,
-                )
+            kwargs["model"] = _choose_model_for_messages(
+                msgs, strict_schema="response_format" in kwargs or "text" in kwargs
+            )
 
-        request_params = self._merge_params(kwargs)
+        request_params = self._prepare_responses_params(kwargs)
+        model = request_params.get("model", self.config.model)
+        if resolve_snapshot and model in MODELS_REGISTRY:
+            model = MODELS_REGISTRY[model].snapshot
+            request_params["model"] = model
+        if isinstance(model, str):
+            self._reject_unusable_model(model)
 
-        # Snapshot resolution
-        if resolve_snapshot:
-            model = request_params.get("model", self.config.model)
-            if model in MODELS_REGISTRY:
-                request_params["model"] = MODELS_REGISTRY[model].snapshot
-
-        # Text-only mode validation (if not return_raw)
         if not return_raw:
             self._validate_text_only(msgs, request_params)
 
-        request_params["messages"] = msgs
+        _, items = split_instructions(msgs)
+        request_params["input"] = items
 
         if stream:
             request_params["stream"] = True
-            stream_obj = self._execute_with_retry(request_params)
             if return_raw:
-                return stream_obj
-            return self._stream_response(stream_obj)
+                return self._create(request_params, return_raw=True)
 
-        response = self._execute_with_retry(request_params)
+            def _stream() -> Iterator[str]:
+                stream_obj = self._create(request_params, return_raw=False)
+                yield from iter_output_text_deltas(stream_obj)
 
+            return _stream()
+
+        response = self._create(request_params, return_raw=return_raw)
         if return_raw:
             return response
-
-        if not response.choices:
-            raise ValueError("API response contains no choices")
-
-        msg = response.choices[0].message
-        content = msg.content
-
-        if content is None:
-            tool_calls = getattr(msg, "tool_calls", None)
-            if tool_calls:
-                raise ValueError(
-                    "Response contains tool_calls with content=None. "
-                    "Use return_raw=True and handle tool_calls."
-                )
-            raise ValueError("API response contains no content")
-
-        return content
+        return completed_output_text(response)
 
     def call_structured(
         self,
@@ -425,29 +559,34 @@ class OpenAIClient:
         parse: bool = True,
         auto_model: bool = False,
         resolve_snapshot: bool = False,
+        auto_escalate: bool = False,
         **kwargs: Any,
     ) -> Any:
-        """Call expecting JSON in content (structured outputs).
+        """Call expecting JSON. ``response_format`` is sent as ``text.format``.
 
-        Args:
-            prompt: User prompt.
-            system_prompt: System prompt.
-            messages: Message list.
-            response_format: Response format (json_object or json_schema).
-            parse: If True, parses JSON and returns object.
-            auto_model: Automatic model selection based on request complexity.
-            resolve_snapshot: Replace model alias with snapshot (determinism).
-            **kwargs: Additional API parameters.
-
-        Returns:
-            Parsed JSON (parse=True) or JSON string (parse=False).
-
-        Raises:
-            ValueError: Invalid JSON or incorrect parameters.
+        Prefer ``{"type": "json_schema", ...}`` with ``strict: true``.
+        ``json_object`` is still accepted and warns. Escalation to the capable
+        model is off unless ``auto_escalate=True``.
         """
         if kwargs.get("stream") is True:
             raise ValueError(
                 "call_structured does not support stream=True (needs complete JSON)"
+            )
+
+        fmt_type = (
+            response_format.get("type") if isinstance(response_format, dict) else None
+        )
+        if fmt_type == "json_object":
+            warnings.warn(
+                "response_format type 'json_object' does not enforce a schema. "
+                "Prefer type 'json_schema' with strict=True.",
+                UserWarning,
+                stacklevel=2,
+            )
+
+        if auto_model and "model" not in kwargs:
+            kwargs["model"] = _choose_model_for_messages(
+                self._build_messages(prompt, system_prompt, messages), strict_schema=True
             )
 
         text = self.call(
@@ -461,9 +600,37 @@ class OpenAIClient:
             resolve_snapshot=resolve_snapshot,
             **kwargs,
         )
-
         if not isinstance(text, str):
             raise ValueError("Expected string, but got non-string result")
+
+        if auto_escalate and fmt_type in {"json_object", "json_schema"}:
+            escalate_to = maybe_escalate(text, strict_schema=True)
+            current_model = kwargs.get(
+                "model", (self.config.defaults or {}).get("model", self.config.model)
+            )
+            current_info = _get_model_info(current_model)
+            current_snapshot = current_info.snapshot if current_info else current_model
+            target_info = _get_model_info(escalate_to) if escalate_to else None
+            target_snapshot = target_info.snapshot if target_info else escalate_to
+            if escalate_to and target_snapshot != current_snapshot:
+                logger.info(
+                    "Structured output invalid JSON; escalating %s -> %s",
+                    current_model,
+                    escalate_to,
+                )
+                text = self.call(
+                    prompt=prompt,
+                    system_prompt=system_prompt,
+                    messages=messages,
+                    stream=False,
+                    return_raw=False,
+                    response_format=response_format,
+                    auto_model=False,
+                    resolve_snapshot=resolve_snapshot,
+                    **{**kwargs, "model": escalate_to},
+                )
+                if not isinstance(text, str):
+                    raise ValueError("Expected string, but got non-string result")
 
         return _parse_json(text) if parse else text
 
@@ -481,130 +648,73 @@ class OpenAIClient:
         resolve_snapshot: bool = False,
         **kwargs: Any,
     ) -> str | Any:
-        """Call OpenAI model with Web Search via Responses API.
+        """Call the Responses API with the hosted ``web_search`` tool.
 
-        Args:
-            prompt: User prompt.
-            system_prompt: System prompt.
-            messages: Message list (alternative to prompt/system_prompt).
-            model: Model (default from config).
-            tool_choice: Strategy for using web_search: "auto", "required", "none".
-            search_context_size: Search context size: "low", "medium", "high".
-            user_location: User location for result personalization.
-            include_sources: If True, requests full list of sources.
-                Use extract_web_sources(response) to extract URLs.
-            return_raw: If True, returns raw response object.
-            resolve_snapshot: Replace model alias with snapshot (determinism).
-            **kwargs: Additional Responses API parameters.
-
-        Returns:
-            Response text or raw object if return_raw=True.
-            With return_raw=True, response contains url_citation annotations.
-            With include_sources=True and return_raw=True — also contains sources.
-
-        Raises:
-            ValueError: Invalid parameters.
-            APIError: OpenAI API error.
-
-        See Also:
-            https://platform.openai.com/docs/guides/tools-web-search
+        The default model is ``web_search.model`` (``gpt-6.2-astra``).
+        ``tool_choice`` ``auto``, ``required``, and ``none`` match the API.
         """
-        # Build input for Responses API (reuse _build_messages)
-        input_content = self._build_messages(prompt, system_prompt, messages)
+        if kwargs.get("stream"):
+            raise ValueError("call_web_search does not stream.")
 
-        # Get web_search settings from config or parameters
+        msgs = self._build_messages(prompt, system_prompt, messages)
         ws_config = self.config.web_search or WebSearchConfig()
 
-        effective_tool_choice = tool_choice or ws_config.tool_choice
-        effective_search_context_size = (
-            search_context_size or ws_config.search_context_size
-        )
-        effective_user_location = user_location or ws_config.user_location
+        if model is not None:
+            kwargs["model"] = model
+        elif "model" not in kwargs:
+            kwargs["model"] = ws_config.model or self.config.model
 
-        # Determine model with resolve_snapshot consideration
-        effective_model = model or self.config.model
+        if tool_choice is not None:
+            kwargs["tool_choice"] = str(tool_choice)
+        elif "tool_choice" not in kwargs:
+            kwargs["tool_choice"] = str(ws_config.tool_choice)
+
+        kw_size = kwargs.pop("search_context_size", None)
+        size = search_context_size or kw_size or ws_config.search_context_size
+        kw_location = kwargs.pop("user_location", None)
+        location = user_location if user_location is not None else kw_location
+        if location is None:
+            location = ws_config.user_location
+
+        request_params = self._prepare_responses_params(kwargs)
+        effective_model = request_params.get("model", self.config.model)
         if resolve_snapshot and effective_model in MODELS_REGISTRY:
             effective_model = MODELS_REGISTRY[effective_model].snapshot
+            request_params["model"] = effective_model
+        if isinstance(effective_model, str):
+            self._reject_unusable_model(effective_model)
 
-        # Build web_search tool
-        web_search_tool: dict[str, Any] = {
+        if "tools" in request_params:
+            raise ValueError("call_web_search sets the web_search tool. Do not pass tools.")
+
+        tool: dict[str, Any] = {
             "type": "web_search",
-            "search_context_size": effective_search_context_size,
+            "search_context_size": str(size),
         }
-        if effective_user_location:
-            web_search_tool["user_location"] = effective_user_location
+        if location:
+            tool["user_location"] = location
+        for key in _WEB_SEARCH_TOOL_KEYS:
+            if key in request_params:
+                tool[key] = request_params.pop(key)
+        request_params["tools"] = [tool]
 
-        # Request parameters
-        request_params: dict[str, Any] = {
-            "model": effective_model,
-            "input": input_content,
-            "tools": [web_search_tool],
-            **kwargs,
-        }
+        choice = request_params.pop("tool_choice", "auto")
+        if str(choice) != "auto":
+            request_params["tool_choice"] = str(choice)
 
-        # tool_choice for Responses API
-        if effective_tool_choice != "auto":
-            request_params["tool_choice"] = effective_tool_choice
-
-        # include_sources to get URL list
         if include_sources:
             include_list = list(request_params.get("include") or [])
             if "web_search_call.action.sources" not in include_list:
                 include_list.append("web_search_call.action.sources")
             request_params["include"] = include_list
 
-        response = self._execute_with_retry(request_params, use_responses_api=True)
+        _, items = split_instructions(msgs)
+        request_params["input"] = items
 
+        response = self._create(request_params, return_raw=return_raw)
         if return_raw:
             return response
-
-        # Extract text response from Responses API
-        return self._extract_responses_content(response)
-
-    def _extract_responses_content(self, response: Any) -> str:
-        """Extract text content from Responses API response.
-
-        Args:
-            response: Response from Responses API.
-
-        Returns:
-            Text content of response.
-
-        Raises:
-            ValueError: Could not extract content.
-        """
-        # Responses API returns output as list of items
-        output = getattr(response, "output", None)
-        if not output:
-            raise ValueError("Responses API response contains no output")
-
-        # Find message with text
-        for item in output:
-            item_type = getattr(item, "type", None)
-            if item_type == "message":
-                content = getattr(item, "content", None)
-                if content:
-                    # content can be a list of parts
-                    if isinstance(content, list):
-                        texts = []
-                        for part in content:
-                            if getattr(part, "type", None) == "output_text":
-                                texts.append(getattr(part, "text", ""))
-                        if texts:
-                            return "\n".join(texts)
-                    elif isinstance(content, str):
-                        return content
-
-        raise ValueError("Could not extract text content from response")
-
-    def _stream_response(self, stream: Any) -> Iterator[str]:
-        """Process streaming response."""
-        for chunk in stream:
-            if not chunk.choices:
-                continue
-            delta = chunk.choices[0].delta
-            if delta and delta.content:
-                yield delta.content
+        return completed_output_text(response)
 
 
 # =============================================================================
@@ -617,19 +727,11 @@ def openai_client(
     config: OpenAIConfig | None = None,
     config_path: str | Path | None = None,
 ):
-    """Context manager for creating client.
-
-    Args:
-        config: Ready configuration.
-        config_path: Path to YAML file.
-
-    Yields:
-        OpenAIClient instance.
+    """Context manager for creating a client.
 
     Example:
         >>> with openai_client() as client:
         ...     response = client.call("Hello")
-        ...     search_result = client.call_web_search("Weather in Moscow")
     """
     resolved_config = _resolve_config(config, config_path)
     client = OpenAIClient(resolved_config)
@@ -643,4 +745,8 @@ __all__ = [
     "OpenAIClient",
     "openai_client",
     "_get_or_create_client",
+    "response_format_to_text_format",
+    "split_instructions",
+    "completed_output_text",
+    "iter_output_text_deltas",
 ]

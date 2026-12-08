@@ -31,6 +31,8 @@ class WebSearchConfig:
     tool_choice: Literal["auto", "required", "none"] = "auto"
     search_context_size: Literal["low", "medium", "high"] = "medium"
     user_location: dict[str, Any] | None = None
+    # Preferred model for web search when caller does not pass model=
+    model: str | None = "gpt-6.2-astra"
 
 
 @dataclass
@@ -38,17 +40,20 @@ class OpenAIConfig:
     """Configuration for OpenAI API calls."""
 
     api_key: str | None = None
-    model: str = "gpt-4o"
-    temperature: float = 0.7
+    model: str = "gpt-6.2-sol"
+    # None = omit temperature (recommended for GPT-6 reasoning models)
+    temperature: float | None = None
     max_completion_tokens: int | None = None
-    timeout: float = 60.0
-    max_retries: int = 3
-    retry_delay: float = 1.0
-    max_retry_delay: float = 60.0  # Upper limit for retry delay
+    # Align with OpenAI Python SDK default (10 minutes)
+    timeout: float = 600.0
+    # Passed to the OpenAI SDK as additional retries (attempts = 1 + max_retries)
+    max_retries: int = 2
     base_url: str | None = None
     organization: str | None = None
     defaults: dict[str, Any] | None = None
     web_search: WebSearchConfig | None = None
+    # Applied only to active GPT-6 models. None omits the field.
+    reasoning_effort: str | None = "medium"
 
     @classmethod
     def _find_config_path(cls) -> Path | None:
@@ -104,6 +109,9 @@ class OpenAIConfig:
         if mct is None:
             mct = data.get("max_tokens")
 
+        # temperature: missing key → None (omit); explicit null → None
+        temperature = data.get("temperature", None)
+
         # Web Search configuration
         web_search_data = data.get("web_search")
         web_search_config = None
@@ -114,21 +122,21 @@ class OpenAIConfig:
                     "search_context_size", "medium"
                 ),
                 user_location=web_search_data.get("user_location"),
+                model=web_search_data.get("model", "gpt-6.2-astra"),
             )
 
         return cls(
             api_key=api_key,
-            model=data.get("model", "gpt-4o"),
-            temperature=data.get("temperature", 0.7),
+            model=data.get("model", "gpt-6.2-sol"),
+            temperature=temperature,
             max_completion_tokens=mct,
-            timeout=data.get("timeout", 60.0),
-            max_retries=data.get("max_retries", 3),
-            retry_delay=data.get("retry_delay", 1.0),
-            max_retry_delay=data.get("max_retry_delay", 60.0),
+            timeout=data.get("timeout", 600.0),
+            max_retries=data.get("max_retries", 2),
             base_url=data.get("base_url"),
             organization=data.get("organization"),
             defaults=data.get("defaults"),
             web_search=web_search_config,
+            reasoning_effort=data.get("reasoning_effort", "medium"),
         )
 
 
@@ -169,11 +177,6 @@ def parse_json(text: str, *, max_error_snippet: int = 400) -> Any:
 
     Raises:
         ValueError: Invalid JSON with error diagnostics.
-
-    Example:
-        >>> from openai_client_module import parse_json
-        >>> obj = parse_json('{"key": "value"}')
-        >>> print(obj["key"])
     """
     try:
         return json.loads(text)
@@ -189,5 +192,5 @@ __all__ = [
     "WebSearchConfig",
     "OpenAIConfig",
     "_resolve_config",
-    "parse_json",  # Public API for Schema module
+    "parse_json",
 ]
