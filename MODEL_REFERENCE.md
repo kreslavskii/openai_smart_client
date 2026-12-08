@@ -65,7 +65,7 @@ Source: [OpenAI model catalog](https://developers.openai.com/api/docs/models/all
 
 ## Web search
 
-The shipped search configuration starts with `gpt-6-luna`. `call_openai_web_search()` sends the Responses `web_search` tool and accepts an explicit `model=`, including `gpt-6.2-astra` for tasks where its additional cost is justified. Compare accuracy and citation quality on your queries before choosing a higher-cost model. Web search is a tool-enabled workflow, not a separate GPT-6 search-model ID.
+`call_openai_web_search()` uses `gpt-6-luna` with the Responses `web_search` tool. Override the model with `model=` or `web_search.model` in the configuration.
 
 OpenAI still documents `gpt-5-search-api` for existing Chat Completions search integrations. This client retains that ID as a registry reference but rejects it in both call paths because it uses Responses. Source: [OpenAI web-search guide](https://developers.openai.com/api/docs/guides/tools-web-search), checked December 8, 2026.
 
@@ -89,5 +89,3 @@ This is a selected migration checklist, not every affected snapshot. Registered 
 ## Checking your account
 
 Use the authenticated [`GET /v1/models` endpoint](https://developers.openai.com/api/reference/resources/models/methods/list) to inspect models available to the API credentials you intend to use. Check any published shutdown date and the model's documented endpoint and parameters before selecting it. Being listed does not establish compatibility with every client method.
-
-This document is a dated reference. The Python registry is a smaller, separately maintained set; changing this document does not add runtime support or change the default models.

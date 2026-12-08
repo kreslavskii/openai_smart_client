@@ -164,7 +164,7 @@ MODELS_REGISTRY: dict[str, ModelInfo] = {
         8.00,
         40.00,
         cached_input_cost_per_m=0.40,
-        notes="Reasoning and research model; evaluate quality and cost for the target workload.",
+        notes="Reasoning and research model.",
     ),
     "gpt-6.1-terra": ModelInfo(
         "gpt-6.1-terra",

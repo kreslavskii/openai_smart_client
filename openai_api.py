@@ -127,11 +127,11 @@ def call_openai(
         max_tokens: Deprecated parameter, use max_completion_tokens.
         stream: If True, returns a lazy iterator of text deltas.
         return_raw: If True, returns the raw response, or raw events when streaming.
-        auto_model: Automatic model selection based on request complexity.
+        auto_model: Automatic model selection using length and keyword rules.
         resolve_snapshot: Replace a registry alias with its snapshot.
         config: Configuration.
         config_path: Path to YAML configuration file.
-        client: Reusable client (for batch operations).
+        client: Reusable client.
             When client is passed, config/config_path are ignored.
         **kwargs: Responses API parameters.
 
@@ -237,11 +237,11 @@ def call_openai_structured(
         model: Model.
         temperature: Sent only when reasoning effort is none.
         max_completion_tokens: Maximum output tokens, including reasoning tokens.
-        auto_model: Automatic model selection based on request complexity.
+        auto_model: Automatic model selection using length and keyword rules.
         resolve_snapshot: Resolve the model alias to its registered snapshot ID.
         config: Configuration.
         config_path: Path to YAML file.
-        client: Reusable client (for batch operations).
+        client: Reusable client.
         **kwargs: Additional Responses parameters. auto_escalate defaults to False.
 
     Returns:
@@ -315,7 +315,6 @@ def call_openai_web_search(
 ) -> str | Any:
     """Call OpenAI API with Web Search via Responses API.
 
-    This is the recommended modern way to use web search.
     The model decides when to search the internet (tool_choice="auto"),
     or you can force search (tool_choice="required").
 
@@ -340,7 +339,7 @@ def call_openai_web_search(
         resolve_snapshot: Resolve the model alias to its registered snapshot ID.
         config: Configuration.
         config_path: Path to YAML configuration file.
-        client: Reusable client (for batch operations).
+        client: Reusable client.
         **kwargs: Additional Responses API parameters
             (filters, external_web_access, return_token_budget, ...).
 

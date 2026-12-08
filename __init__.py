@@ -1,8 +1,4 @@
-"""Universal module for working with OpenAI API.
-
-This module provides a convenient interface for calling OpenAI models
-with support for automatic model selection, Web Search, structured outputs,
-and other API capabilities.
+"""OpenAI Responses API client for text, JSON, streaming, and web search.
 
 Main components:
 - OpenAIClient: class for working with OpenAI API
@@ -87,7 +83,7 @@ __all__ = [
     # Helpers
     "extract_web_sources",
     "extract_url_citations",
-    # JSON parsing (for Schema module)
+    # JSON parsing
     "parse_json",
 ]
 

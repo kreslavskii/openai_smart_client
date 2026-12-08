@@ -176,8 +176,6 @@ def _resolve_config(
 def parse_json(text: str, *, max_error_snippet: int = 400) -> Any:
     """Parse JSON with error diagnostics.
 
-    Public function for use in Schema module (SGR).
-
     Args:
         text: JSON string to parse.
         max_error_snippet: Maximum length of text snippet in error message.

@@ -1,4 +1,4 @@
-"""Executable integration contracts formerly repeated in agent instructions."""
+"""Regression tests for client configuration, requests, and model data."""
 
 import json
 import io

@@ -47,9 +47,7 @@ print(text)
 | `auto_model=True`, length/keyword trigger | `gpt-6.2-sol` |
 | Web search | `gpt-6-luna` |
 
-The client starts with Luna to limit routine costs. JSON output and web search do not automatically select a more expensive model. Use an explicit `model=` or configuration when your workload needs another model. Offline client tests verify API contracts, not the quality of model answers.
-
-A local comparison on December 8, 2026 made 112 API calls across 10 distinct tasks: eight text/JSON tasks repeated three times and two single-fact searches repeated twice per model. Luna, Terra, Sol, and Astra each passed 28/28 objective checks at `reasoning_effort="medium"` and `max_output_tokens=4096`. Sol cost 8.4 times Luna for text/JSON; Astra cost 5.6 times Luna for search. The total estimate was $0.62, including cache writes and search fees at the [published rates](https://developers.openai.com/api/docs/pricing). This small synthetic sample supports the starting choice; it does not establish equal quality on long contexts, deep research, or your production tasks. Raw records remain in the local `old/` archive.
+Override the default with `model=` or the YAML settings below.
 
 ## Model reference
 
@@ -131,9 +129,9 @@ with openai_client() as client:
         print(client.call(prompt, auto_model=True))
 ```
 
-This reuses one HTTP client for sequential calls; it is not the OpenAI Batch API. An explicit `model=` takes precedence over automatic selection. Routing uses fixed rules, not a model that measures task difficulty. With `auto_model=True`, an estimated token threshold or keywords in long instructions can select Sol. JSON output and text verbosity alone keep Luna. A short difficult question can still route to Luna; select a model explicitly when the task requires it.
+The context manager reuses one HTTP client for sequential calls. An explicit `model=` takes precedence over automatic selection. With `auto_model=True`, an estimated token threshold or keywords in long instructions can select Sol. JSON output and text verbosity alone keep Luna. These rules do not assess task difficulty.
 
-For a custom policy, call `choose_model(..., cfg=RoutingConfig(...))` and pass the result as `model=`. Set `force_capable_on_strict_schema=True` in that policy to restore JSON-based promotion. Invalid JSON can trigger a second request only when `auto_escalate=True`; a request already using the capable model is not repeated by that mechanism. This checks JSON syntax, not factual accuracy or business rules. For cost-sensitive work, compare accepted answers, total billed tokens (including reasoning), search calls, and latency. Escalate on a meaningful validation failure or an explicit task requirement.
+For a custom policy, call `choose_model(..., cfg=RoutingConfig(...))` and pass the result as `model=`. Set `force_capable_on_strict_schema=True` in that policy to select the capable model for JSON output. Invalid JSON can trigger a second request only when `auto_escalate=True`; a request already using the capable model is not repeated by that mechanism. This checks JSON syntax, not factual accuracy or business rules.
 
 ## Configuration
 
@@ -172,7 +170,7 @@ The registry includes deprecated models for migration and rejects registered shu
 
 ## Upgrading from 2.0
 
-Version 2.1 changes the default text, JSON, and web-search model to Luna and disables promotion based only on JSON output. Existing explicit model settings keep their values. To preserve the previous model defaults, set `model: "gpt-6.2-sol"` and `web_search.model: "gpt-6.2-astra"` in your configuration. Review quality on your own tasks before deployment.
+Version 2.1 changes the default text, JSON, and web-search model to Luna and disables promotion based only on JSON output. Existing explicit model settings keep their values. To preserve the previous model defaults, set `model: "gpt-6.2-sol"` and `web_search.model: "gpt-6.2-astra"` in your configuration.
 
 ## Upgrading from 1.0
 
@@ -225,5 +223,3 @@ Source hashes detect content changes; they do not prove semantic correctness or 
 | `.githooks/` / `.github/workflows/` | Local and CI check hooks |
 
 Requirements are declared in [requirements.txt](requirements.txt). Model availability and prices depend on the date and account; the registry is a reviewed snapshot.
-
-`old/` is a local archive excluded from Git. It may contain historical documents and audit materials; the client, tests, and checks do not depend on it.
