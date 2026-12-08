@@ -656,7 +656,7 @@ class OpenAIClient:
     ) -> str | Any:
         """Call the Responses API with the hosted ``web_search`` tool.
 
-        The default model is ``web_search.model`` (``gpt-6.2-astra``).
+        The default model is ``web_search.model`` (``gpt-6-luna``).
         ``tool_choice`` ``auto``, ``required``, and ``none`` match the API.
         """
         if kwargs.get("stream"):

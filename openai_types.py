@@ -378,13 +378,13 @@ class RoutingConfig:
     """Configuration for automatic model selection.
 
     Attributes:
-        default_cheap: Model for simple requests (default "gpt-6-luna").
-        default_capable: Model for complex requests (default "gpt-6.2-sol").
+        default_cheap: Model when no rule triggers (default "gpt-6-luna").
+        default_capable: Model for routing triggers (default "gpt-6.2-sol").
         token_threshold: Token estimate at which the capable model is selected.
             Default is 922_001, one above the verified 922_000 max input of
             gpt-6-luna and gpt-6.2-sol, so length does not switch models.
         instruction_chars_threshold: Instruction characters threshold.
-        force_capable_on_strict_schema: Select capable with response_format.
+        force_capable_on_strict_schema: Opt in to selecting capable for JSON output.
         high_risk_keywords: Keywords/phrases signaling complexity.
 
     Warning:
@@ -396,7 +396,7 @@ class RoutingConfig:
     default_capable: str = "gpt-6.2-sol"
     token_threshold: int = 922_001
     instruction_chars_threshold: int = 1800
-    force_capable_on_strict_schema: bool = True
+    force_capable_on_strict_schema: bool = False
     high_risk_keywords: tuple[str, ...] = field(
         default_factory=_default_high_risk_keywords
     )
@@ -444,7 +444,7 @@ def choose_model(
     strict_schema: bool = False,
     cfg: RoutingConfig = _DEFAULT_ROUTING_CONFIG,
 ) -> str:
-    """Automatic model selection based on complexity criteria.
+    """Automatic model selection based on length, keywords, and opt-in JSON policy.
 
     Args:
         system_prompt: System prompt.
@@ -454,8 +454,8 @@ def choose_model(
         cfg: Routing configuration.
 
     Returns:
-        Model from cfg.default_cheap for simple requests
-        Model from cfg.default_capable for complex/long requests
+        Model from cfg.default_cheap when no rule triggers
+        Model from cfg.default_capable when a rule triggers
     """
     full_text = f"{system_prompt}\n{user_prompt}\n{attachments_text}".strip()
     token_est = estimate_tokens(full_text)

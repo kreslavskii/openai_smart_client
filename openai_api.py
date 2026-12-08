@@ -112,7 +112,7 @@ def call_openai(
 ) -> str | Iterator[str] | Any:
     """Call a model through the Responses API.
 
-    Default model is gpt-6.2-sol. System text becomes developer input.
+    Default model is gpt-6-luna. System text becomes developer input.
     max_completion_tokens is sent as max_output_tokens.
     For web search use call_openai_web_search().
 
@@ -323,7 +323,7 @@ def call_openai_web_search(
         prompt: User prompt.
         system_prompt: System prompt.
         messages: List of messages.
-        model: Model (default web_search.model → gpt-6.2-astra).
+        model: Model (default web_search.model → gpt-6-luna).
         tool_choice: Strategy for using web_search (None uses configuration):
             - "auto" - model decides whether to search
             - "required" - forced search

@@ -1,4 +1,4 @@
-model: "gpt-6.2-sol"
+model: "gpt-6-luna"
 temperature: null
 max_completion_tokens: null
 max_tokens: null
@@ -8,7 +8,7 @@ organization: null
 max_retries: 2
 reasoning_effort: medium
 web_search:
-  model: "gpt-6.2-astra"
+  model: "gpt-6-luna"
   tool_choice: "auto"
   search_context_size: "medium"
 defaults:

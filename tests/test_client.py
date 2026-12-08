@@ -271,7 +271,8 @@ class ClientTests(unittest.TestCase):
     def test_escalation_does_not_repeat_auto_selected_capable_model(self):
         self.results = [response("invalid JSON")]
         with self.assertRaisesRegex(ValueError, "Invalid JSON"):
-            self.structured(self.client(model="gpt-6-luna"), auto_model=True)
+            self.structured(self.client(), auto_model=True,
+                            system_prompt="mandatory strictly " + "x" * 1800)
         self.assertEqual([r["model"] for r in self.requests], ["gpt-6.2-sol"])
 
     def test_escalation_uses_model_from_defaults(self):
@@ -283,10 +284,14 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(len(self.requests), 1)
 
     def test_escalation_from_cheap_model_still_works(self):
-        self.results = [response("invalid JSON"), response('{"ok":true}')]
-        self.assertEqual(self.structured(self.client(model="gpt-6-luna")), {"ok": True})
-        self.assertEqual([r["model"] for r in self.requests],
-                         ["gpt-6-luna", "gpt-6.2-sol"])
+        client = self.client()
+        for auto_model in (False, True):
+            with self.subTest(auto_model=auto_model):
+                self.results = [response("invalid JSON"), response('{"ok":true}')]
+                self.requests.clear()
+                self.assertEqual(self.structured(client, auto_model=auto_model), {"ok": True})
+                self.assertEqual([r["model"] for r in self.requests],
+                                 ["gpt-6-luna", "gpt-6.2-sol"])
 
     def test_temperature_precedence(self):
         client = self.client(model="gpt-6-luna", reasoning_effort="none",

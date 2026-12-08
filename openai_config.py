@@ -32,7 +32,7 @@ class WebSearchConfig:
     search_context_size: Literal["low", "medium", "high"] = "medium"
     user_location: dict[str, Any] | None = None
     # Preferred model for web search when caller does not pass model=
-    model: str | None = "gpt-6.2-astra"
+    model: str | None = "gpt-6-luna"
 
 
 @dataclass
@@ -40,7 +40,7 @@ class OpenAIConfig:
     """Configuration for OpenAI API calls."""
 
     api_key: str | None = None
-    model: str = "gpt-6.2-sol"
+    model: str = "gpt-6-luna"
     # None = omit temperature (recommended for GPT-6 reasoning models)
     temperature: float | None = None
     max_completion_tokens: int | None = None
@@ -132,12 +132,12 @@ class OpenAIConfig:
                     "search_context_size", "medium"
                 ),
                 user_location=web_search_data.get("user_location"),
-                model=web_search_data.get("model", "gpt-6.2-astra"),
+                model=web_search_data.get("model", "gpt-6-luna"),
             )
 
         return cls(
             api_key=api_key,
-            model=data.get("model", "gpt-6.2-sol"),
+            model=data.get("model", "gpt-6-luna"),
             temperature=temperature,
             max_completion_tokens=mct,
             timeout=data.get("timeout", 600.0),

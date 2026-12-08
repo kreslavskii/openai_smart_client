@@ -1,6 +1,6 @@
 # OpenAI model reference
 
-**Checked December 8, 2026 | OpenAI API catalog | OpenAI Smart Client 2.0.1**
+**Checked December 8, 2026 | OpenAI API catalog | OpenAI Smart Client 2.1.0**
 
 [README](README.md) | [Client API](openai_client.py)
 
@@ -10,11 +10,11 @@ This reference covers named models and aliases in the current official catalog. 
 
 | Model ID | Main use | Use in this project |
 | --- | --- | --- |
-| `gpt-6.2-sol` | General work, coding, and agents | Default text/JSON model and capable automatic-routing model |
-| `gpt-6.2-astra` | Demanding reasoning, coding, and research | Default web-search model; also selectable for text/JSON |
+| `gpt-6.2-sol` | General work, coding, and agents | Model for routing triggers and optional JSON retry; selectable explicitly |
+| `gpt-6.2-astra` | Demanding reasoning, coding, and research | Explicit choice for text, JSON, and web search |
 | `gpt-6.1-terra` | Visual reasoning, computer use, and writing | Selectable for text/JSON; visual and computer-use workflows require caller-managed integration |
-| `gpt-6-luna` | Focused tasks with high request volume and cost constraints | Cheap automatic-routing model; selectable explicitly |
-| `gpt-6.1-sol` | Earlier model for complex work | Registered alternative; the default is `gpt-6.2-sol` |
+| `gpt-6-luna` | Focused tasks with high request volume and cost constraints | Default model for text, JSON, and web search |
+| `gpt-6.1-sol` | Earlier model for complex work | Registered alternative; selectable explicitly |
 
 The first four are the catalog's featured models. Model capabilities extend beyond this wrapper's text helpers; a catalog entry does not mean that every modality or tool is implemented here. Source: [OpenAI model catalog](https://developers.openai.com/api/docs/models/all), checked December 8, 2026.
 
@@ -65,7 +65,7 @@ Source: [OpenAI model catalog](https://developers.openai.com/api/docs/models/all
 
 ## Web search
 
-The shipped search configuration selects `gpt-6.2-astra`; this is a default, not evidence that every lookup needs that model. `call_openai_web_search()` sends the Responses `web_search` tool and accepts an explicit `model=`, including `gpt-6-luna`. Compare accuracy and citation quality on your queries before choosing a higher-cost model. Web search is a tool-enabled workflow, not a separate GPT-6 search-model ID.
+The shipped search configuration starts with `gpt-6-luna`. `call_openai_web_search()` sends the Responses `web_search` tool and accepts an explicit `model=`, including `gpt-6.2-astra` for tasks where its additional cost is justified. Compare accuracy and citation quality on your queries before choosing a higher-cost model. Web search is a tool-enabled workflow, not a separate GPT-6 search-model ID.
 
 OpenAI still documents `gpt-5-search-api` for existing Chat Completions search integrations. This client retains that ID as a registry reference but rejects it in both call paths because it uses Responses. Source: [OpenAI web-search guide](https://developers.openai.com/api/docs/guides/tools-web-search), checked December 8, 2026.
 

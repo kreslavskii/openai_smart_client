@@ -38,10 +38,70 @@ class ContractTests(unittest.TestCase):
                 self.assertEqual(self.requests[-1]["model"], "gpt-6-luna")
                 self.assertEqual(self.requests[-1]["text"], options)
 
-    def test_json_text_format_preserves_existing_routing_policy(self):
-        self.client().call("Return JSON.", auto_model=True,
-                           text={"format": {"type": "json_object"}})
-        self.assertEqual(self.requests[-1]["model"], "gpt-6.2-sol")
+    def test_json_text_format_does_not_promote_by_itself(self):
+        client = self.client()
+        for fmt in ({"type": "json_object"}, {
+            "type": "json_schema", "name": "empty", "strict": True,
+            "schema": {"type": "object", "properties": {},
+                       "additionalProperties": False},
+        }):
+            with self.subTest(format=fmt):
+                client.call("Return JSON.", auto_model=True, text={"format": fmt})
+                self.assertEqual(self.requests[-1]["model"], "gpt-6-luna")
+                self.assertEqual(self.requests[-1]["text"]["format"], fmt)
+
+    def test_default_models_across_configuration_sources_and_call_paths(self):
+        self.results = [base.response("{}")]
+        schema = {"type": "json_schema", "json_schema": {
+            "name": "empty", "strict": True,
+            "schema": {"type": "object", "properties": {},
+                       "additionalProperties": False},
+        }}
+        configs = [base.package.OpenAIConfig(),
+                   base.package.OpenAIConfig(web_search=base.package.WebSearchConfig()),
+                   base.package.OpenAIConfig.from_yaml(base.ROOT / "openai_config.yaml")]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.yaml"
+            for document in ("", "null", "web_search: {}", "web_search: null",
+                             "web_search:\n  tool_choice: required\n"):
+                path.write_text(document, encoding="utf-8")
+                configs.append(base.package.OpenAIConfig.from_yaml(path))
+        for index, config in enumerate(configs):
+            with self.subTest(config=index), patch.object(
+                base.client_module, "OpenAI", return_value=self.sdk
+            ):
+                client = base.package.OpenAIClient(config)
+                calls = [(client.call, {}),
+                         (client.call_structured, {"response_format": schema}),
+                         (client.call_structured, {"response_format": schema, "auto_model": True}),
+                         (client.call_web_search, {}),
+                         (base.package.call_openai, {"client": client}),
+                         (base.package.call_openai_structured, {"client": client, "response_format": schema}),
+                         (base.package.call_openai_web_search, {"client": client})]
+                for method, options in calls:
+                    with self.subTest(method=method.__name__, auto=options.get("auto_model")):
+                        method("Return JSON.", **options)
+                        self.assertEqual(self.requests[-1]["model"], "gpt-6-luna")
+
+    def test_configured_and_explicit_models_still_override_defaults(self):
+        self.results = [base.response("{}")]
+        client = self.client(model="gpt-6.1-terra", web_search=base.package.WebSearchConfig(
+            model="gpt-6.2-astra"
+        ))
+        client.call("test")
+        client.call_web_search("test")
+        self.assertEqual([r["model"] for r in self.requests],
+                         ["gpt-6.1-terra", "gpt-6.2-astra"])
+        for method in (client.call, client.call_web_search):
+            method("test", model="gpt-6.2-sol")
+            self.assertEqual(self.requests[-1]["model"], "gpt-6.2-sol")
+
+    def test_schema_promotion_remains_available_as_explicit_policy(self):
+        self.assertEqual(base.package.choose_model(strict_schema=True), "gpt-6-luna")
+        self.assertEqual(base.package.choose_model(
+            strict_schema=True,
+            cfg=base.package.RoutingConfig(force_capable_on_strict_schema=True),
+        ), "gpt-6.2-sol")
 
     def test_chat_parameters_and_background_fail_before_transport(self):
         client = self.client()

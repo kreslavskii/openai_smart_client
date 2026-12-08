@@ -2,7 +2,7 @@
 
 A synchronous Python wrapper around the OpenAI Responses API for text, streaming, structured JSON, and web search.
 
-**Version 2.0.1 | December 8, 2026 | Python 3.10+**
+**Version 2.1.0 | December 8, 2026 | Python 3.10+**
 
 [Model reference](MODEL_REFERENCE.md) | [Model catalog](data/models.json) | [Client API](openai_client.py) | [Configuration](openai_config.py) | [Checks](.github/workflows/checks.yml)
 
@@ -42,12 +42,14 @@ print(text)
 
 | Workload | Default model |
 | --- | --- |
-| Text and structured output | `gpt-6.2-sol` |
-| `auto_model=True`, no routing trigger | `gpt-6-luna` |
-| `auto_model=True`, JSON or another routing trigger | `gpt-6.2-sol` |
-| Web search | `gpt-6.2-astra` |
+| Text and structured output | `gpt-6-luna` |
+| `auto_model=True`, no length/keyword trigger (including JSON) | `gpt-6-luna` |
+| `auto_model=True`, length/keyword trigger | `gpt-6.2-sol` |
+| Web search | `gpt-6-luna` |
 
-These are the shipped defaults, not a measured cost-quality ranking. A JSON schema or web search does not by itself require a more expensive model: `gpt-6-luna` supports both. Use an explicit `model=` to compare alternatives on representative tasks. Offline client tests verify API contracts, not the quality of model answers.
+The client starts with Luna to limit routine costs. JSON output and web search do not automatically select a more expensive model. Use an explicit `model=` or configuration when your workload needs another model. Offline client tests verify API contracts, not the quality of model answers.
+
+A local comparison on December 8, 2026 made 112 API calls across 10 distinct tasks: eight text/JSON tasks repeated three times and two single-fact searches repeated twice per model. Luna, Terra, Sol, and Astra each passed 28/28 objective checks at `reasoning_effort="medium"` and `max_output_tokens=4096`. Sol cost 8.4 times Luna for text/JSON; Astra cost 5.6 times Luna for search. The total estimate was $0.62, including cache writes and search fees at the [published rates](https://developers.openai.com/api/docs/pricing). This small synthetic sample supports the starting choice; it does not establish equal quality on long contexts, deep research, or your production tasks. Raw records remain in the local `old/` archive.
 
 ## Model reference
 
@@ -129,9 +131,9 @@ with openai_client() as client:
         print(client.call(prompt, auto_model=True))
 ```
 
-This reuses one HTTP client for sequential calls; it is not the OpenAI Batch API. An explicit `model=` takes precedence over automatic selection. Routing uses fixed rules, not a model that measures task difficulty. JSON output selects Sol; otherwise the rules use an estimated token threshold and keywords in long instructions. Text verbosity alone does not promote a request. A short difficult question can still route to Luna, while a trivial JSON extraction routes to Sol.
+This reuses one HTTP client for sequential calls; it is not the OpenAI Batch API. An explicit `model=` takes precedence over automatic selection. Routing uses fixed rules, not a model that measures task difficulty. With `auto_model=True`, an estimated token threshold or keywords in long instructions can select Sol. JSON output and text verbosity alone keep Luna. A short difficult question can still route to Luna; select a model explicitly when the task requires it.
 
-For a custom policy, call `choose_model(..., cfg=RoutingConfig(...))` and pass the result as `model=`. Invalid JSON can trigger a second request only when `auto_escalate=True`; a request already using the capable model is not repeated by that mechanism. This checks JSON syntax, not factual accuracy or business rules. For cost-sensitive work, compare accepted answers, total billed tokens (including reasoning), search calls, and latency. Escalate on a meaningful validation failure or an explicit task requirement.
+For a custom policy, call `choose_model(..., cfg=RoutingConfig(...))` and pass the result as `model=`. Set `force_capable_on_strict_schema=True` in that policy to restore JSON-based promotion. Invalid JSON can trigger a second request only when `auto_escalate=True`; a request already using the capable model is not repeated by that mechanism. This checks JSON syntax, not factual accuracy or business rules. For cost-sensitive work, compare accepted answers, total billed tokens (including reasoning), search calls, and latency. Escalate on a meaningful validation failure or an explicit task requirement.
 
 ## Configuration
 
@@ -142,7 +144,7 @@ Functional calls and `openai_client()` search for `openai_config.yaml` in this o
 3. The module directory.
 
 ```yaml
-model: "gpt-6.2-sol"
+model: "gpt-6-luna"
 temperature: null
 max_completion_tokens: null
 timeout: 600.0
@@ -150,7 +152,7 @@ max_retries: 2
 reasoning_effort: medium
 
 web_search:
-  model: "gpt-6.2-astra"
+  model: "gpt-6-luna"
   tool_choice: "auto"
   search_context_size: "medium"
 ```
@@ -167,6 +169,10 @@ Empty or null YAML uses defaults. The document root and `web_search` must be map
 - Background jobs require `return_raw=True`; the wrapper does not poll them.
 
 The registry includes deprecated models for migration and rejects registered shutdown aliases and snapshots before a request. `gpt-5-search-api` is a registry reference only: neither call path invokes Chat Completions. See [the runtime registry](openai_types.py) for model metadata and restrictions.
+
+## Upgrading from 2.0
+
+Version 2.1 changes the default text, JSON, and web-search model to Luna and disables promotion based only on JSON output. Existing explicit model settings keep their values. To preserve the previous model defaults, set `model: "gpt-6.2-sol"` and `web_search.model: "gpt-6.2-astra"` in your configuration. Review quality on your own tasks before deployment.
 
 ## Upgrading from 1.0
 
