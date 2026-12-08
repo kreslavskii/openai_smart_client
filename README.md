@@ -8,28 +8,16 @@ A synchronous Python wrapper around the OpenAI Responses API for text, streaming
 
 ## Installation
 
-Clone into a directory that can be imported as a Python package:
+Clone with an importable directory name:
 
 ```bash
 git clone https://github.com/kreslavskii/openai_smart_client.git openai_client_module
 python -m pip install -r openai_client_module/requirements.txt
 ```
 
-Run your application from the parent directory, or put that parent directory on `PYTHONPATH`. You can also copy the module folder into an existing project. This repository is a source module; it has no `pip install .` package configuration.
+This is a source module without `pip install .` support. Import it from its parent directory.
 
-Set `OPENAI_API_KEY` before running API examples. For PowerShell:
-
-```powershell
-$env:OPENAI_API_KEY = "your-api-key"
-```
-
-For Bash or zsh:
-
-```bash
-export OPENAI_API_KEY="your-api-key"
-```
-
-The module does not load `.env` files automatically. YAML API keys are ignored. Applications can alternatively pass `OpenAIConfig(api_key=...)` in memory.
+Authentication: `OPENAI_API_KEY` or `OpenAIConfig(api_key=...)`. The module does not load `.env`; YAML `api_key` is ignored.
 
 ## Quick start
 
@@ -47,17 +35,15 @@ print(text)
 | `auto_model=True`, length/keyword trigger | `gpt-6.2-sol` |
 | Web search | `gpt-6-luna` |
 
-Override the default with `model=` or the YAML settings below.
-
 ## Model reference
 
-[data/models.json](data/models.json) records the observed OpenAI catalog, lifecycle states, shutdown dates, source URLs, and retrieval date. From the repository directory, print the model IDs, catalog groups, and states with:
+[data/models.json](data/models.json) contains model IDs, lifecycle states, shutdown dates, sources, and the retrieval date. List its entries:
 
 ```bash
 python -B scripts/model_data.py --list
 ```
 
-The catalog includes models beyond this wrapper's text, JSON, and web-search interface. It does not imply client compatibility or access for your account. The runtime registry in [openai_types.py](openai_types.py) defines the models and restrictions known to the client. Check the recorded retrieval date before relying on model availability or pricing.
+The catalog covers more models than the client supports. Runtime metadata and restrictions are in [openai_types.py](openai_types.py).
 
 ## Streaming
 
@@ -70,7 +56,7 @@ with closing(call_openai("Explain generators.", stream=True)) as parts:
         print(part, end="", flush=True)
 ```
 
-Text streaming starts on first iteration. It raises on failed or incomplete responses, refusals, and streams that end without `response.completed`. Partial text may already have been delivered before an error. Exhausting or closing the iterator releases its response; `closing` also handles an early `break`.
+Requests start on first iteration. Failed or incomplete responses, refusals, and a missing `response.completed` raise even after partial output. Exhaust or close the iterator to release the HTTP response.
 
 ## Structured JSON
 
@@ -100,7 +86,7 @@ person = call_openai_structured(
 print(person["name"])
 ```
 
-The client converts `response_format` to Responses `text.format` and parses the returned JSON. Schema enforcement belongs to the API. `parse=False` returns text. The older `json_object` format is accepted with a warning and does not enforce a schema.
+The client maps `response_format` to Responses `text.format` and parses JSON; the API enforces the schema. `parse=False` returns text. `json_object` is accepted with a warning and does not enforce a schema.
 
 ## Web search and sources
 
@@ -117,7 +103,7 @@ print(response.output_text)
 print(extract_url_citations(response))
 ```
 
-Use `extract_web_sources(response)` for the full source list requested by `include_sources=True`. Omitted search options inherit the configuration. `tool_choice="auto"` lets the model decide whether to search; `"required"` requires a tool call. This wrapper does not stream web-search responses.
+`extract_web_sources(response)` returns the full source list requested by `include_sources=True`. Search options inherit the configuration. `tool_choice="auto"` makes search optional; `"required"` requires a tool call. Web-search responses do not stream.
 
 ## Reusing connections and selecting models
 
@@ -157,16 +143,16 @@ web_search:
 
 `OpenAIClient()` uses dataclass defaults; to load YAML directly, use `OpenAIClient(OpenAIConfig.from_yaml())`. When a reusable `client=` is supplied to a functional call, that client's configuration is used.
 
-Empty or null YAML uses defaults. The document root and `web_search` must be mappings or null. An invalid explicitly selected file raises `yaml.YAMLError`; an invalid automatically discovered file produces a warning and falls back to defaults. YAML errors identify the file and, where available, the line and column without including configuration values.
+Empty or null YAML uses defaults. The root and `web_search` must be mappings or null. Invalid explicit configuration raises `yaml.YAMLError`; invalid automatically discovered configuration logs a warning and falls back to defaults. Error messages omit configuration values.
 
-- `max_retries` counts additional SDK attempts. There is no second retry loop.
+- `max_retries` counts additional SDK attempts.
 - `max_completion_tokens` maps to `max_output_tokens`, including reasoning tokens.
 - Active registered GPT-6 models default to `reasoning.effort="medium"`. Sampling parameters require effort `none`, which `gpt-6.2-sol` and `gpt-6.2-astra` reject.
 - `system_prompt` becomes a developer message in `input`, making repeated guidance eligible for caching. Use `instructions=` for guidance specific to one request.
 - With `previous_response_id`, send persistent developer guidance on the first request; it stays in history.
 - Background jobs require `return_raw=True`; the wrapper does not poll them.
 
-The registry includes deprecated models for migration and rejects registered shutdown aliases and snapshots before a request. `gpt-5-search-api` is a registry reference only: neither call path invokes Chat Completions. See [the runtime registry](openai_types.py) for model metadata and restrictions.
+Registered shutdown aliases and snapshots are rejected before a request. `gpt-5-search-api` is also rejected: this client uses Responses, not Chat Completions.
 
 ## Upgrading from 2.0
 
@@ -174,7 +160,7 @@ Version 2.1 changes the default text, JSON, and web-search model to Luna and dis
 
 ## Upgrading from 1.0
 
-Version 2 uses Responses for text, JSON, and search. Chat Completions parameters `n`, `seed`, and `stop` are rejected. `max_completion_tokens` is translated to `max_output_tokens`. Review the defaults, streaming error behavior, and developer-message handling described above before upgrading.
+Version 2 uses Responses for text, JSON, and search. Chat Completions parameters `n`, `seed`, and `stop` are rejected. `max_completion_tokens` is translated to `max_output_tokens`.
 
 ## Development checks
 
@@ -185,7 +171,7 @@ python -m pip install -r requirements-dev.txt
 python -B scripts/check.py
 ```
 
-This runs Ruff, offline regression tests, and model-data validation. API tests use the real SDK with an in-memory HTTP transport and require no API key or network access. CI runs the same checks on Python 3.10 and 3.12.
+Runs Ruff, regression tests, and model-data validation without an API key or network access. CI uses Python 3.10 and 3.12.
 
 Enable the optional local pre-commit hook in each clone:
 
@@ -193,7 +179,7 @@ Enable the optional local pre-commit hook in each clone:
 git config core.hooksPath .githooks
 ```
 
-The hook uses `.venv` when present, otherwise the `python` command. Install the development requirements in that environment.
+The hook uses `.venv` when present, otherwise the `python` command.
 
 ## Updating model data
 
@@ -202,24 +188,8 @@ python -B scripts/model_data.py --check-remote
 python -B scripts/model_data.py --candidate _work/models.candidate.json
 ```
 
-The first command detects changes to official source pages. The second saves a separate candidate for review. Compare it with `data/models.json`, review changes against the cited sources, update affected entries in `openai_types.py`, then replace the accepted catalog and run `scripts/check.py`. Remove the scratch candidate after review.
+`--check-remote` compares official source hashes. `--candidate` writes a separate catalog. Review the candidate against its sources, update affected entries in `openai_types.py`, replace `data/models.json`, and run `scripts/check.py`. Delete the scratch candidate afterward.
 
-Source hashes detect content changes; they do not prove semantic correctness or account access. Offline validation rejects data older than 30 days and model records whose shutdown date has arrived without a matching shutdown state.
+Validation rejects catalogs older than 30 days and models past their shutdown date without a matching lifecycle state.
 
-[GitHub Actions](.github/workflows/checks.yml) runs checks on pushes and pull requests. The source comparison runs on manual dispatch and on Mondays at 06:17 UTC (09:17 Moscow time). Failed checks require review; new data is not accepted automatically.
-
-## Files
-
-| File | Purpose |
-| --- | --- |
-| `openai_api.py` | Functional helpers and CLI |
-| `openai_client.py` | Reusable client, request shaping, streaming |
-| `openai_config.py` / `openai_config.yaml` | Configuration and JSON parsing |
-| `openai_types.py` | Types, model registry, routing, source extraction |
-| `__init__.py` | Public exports and version |
-| `tests/` | Offline API, configuration, and model-data regression tests |
-| `data/models.json` | Model catalog with retrieval date and source hashes |
-| `scripts/check.py` / `scripts/model_data.py` | Development checks and model-data maintenance |
-| `.githooks/` / `.github/workflows/` | Local and CI check hooks |
-
-Requirements are declared in [requirements.txt](requirements.txt). Model availability and prices depend on the date and account; the registry is a reviewed snapshot.
+[GitHub Actions](.github/workflows/checks.yml) runs checks on pushes and pull requests. Source comparison runs on manual dispatch and Mondays at 06:17 UTC (09:17 Moscow time). Catalog updates require manual acceptance.

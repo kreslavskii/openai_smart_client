@@ -4,7 +4,7 @@
 
 [README](README.md) | [Client API](openai_client.py)
 
-This reference covers named models and aliases in the current official catalog. Dated snapshots and custom fine-tuned models are omitted. Account access can differ from the public catalog. The sections below distinguish current choices, earlier models still listed, and announced retirements.
+Catalog model IDs and aliases, excluding dated snapshots and custom fine-tuned models. Account availability: [`GET /v1/models`](https://developers.openai.com/api/reference/resources/models/methods/list).
 
 ## Models registered in this client
 
@@ -16,19 +16,13 @@ This reference covers named models and aliases in the current official catalog. 
 | `gpt-6-luna` | Focused tasks with high request volume and cost constraints | Default model for text, JSON, and web search |
 | `gpt-6.1-sol` | Earlier model for complex work | Registered alternative; selectable explicitly |
 
-The first four are the catalog's featured models. Model capabilities extend beyond this wrapper's text helpers; a catalog entry does not mean that every modality or tool is implemented here. Source: [OpenAI model catalog](https://developers.openai.com/api/docs/models/all), checked December 8, 2026.
+Model IDs and roles: [OpenAI model catalog](https://developers.openai.com/api/docs/models/all).
 
-```python
-from openai_client_module import call_openai
-
-text = call_openai("Explain the trade-offs in this design.", model="gpt-6.2-sol")
-```
-
-An explicit `model=` overrides automatic routing. The wrapper defaults to `reasoning.effort="medium"`. GPT-6.2 Sol and Astra do not support effort `none` or sampling controls such as `temperature` and `top_p`. Source: [Using GPT-6.2](https://developers.openai.com/api/docs/guides/latest-model), checked December 8, 2026.
+Sol and Astra reject reasoning effort `none`, `temperature`, and `top_p`. See [Using GPT-6.2](https://developers.openai.com/api/docs/guides/latest-model).
 
 ## Other text models still listed
 
-These are additional catalog entries, not the current defaults of this project. They are outside its built-in model registry. The wrapper passes unknown IDs to the SDK, so model-specific parameter compatibility and access must be checked before use.
+Outside the client's runtime registry; unknown model IDs are passed through to the SDK.
 
 | Model IDs | Catalog role |
 | --- | --- |
@@ -38,40 +32,38 @@ These are additional catalog entries, not the current defaults of this project. 
 | `gpt-5.4`, `gpt-5.4-pro`, `gpt-5.4-mini` | Earlier general-purpose models with Pro and mini variants |
 | `gpt-5.2`, `gpt-5.2-pro` | Previous flagship model and its Pro variant |
 
-The catalog also lists `chat-latest`, a changing alias for the ChatGPT Instant model, and explicitly does not recommend ChatGPT models for API use. Source: [OpenAI model catalog](https://developers.openai.com/api/docs/models/all), checked December 8, 2026.
+The catalog also lists `chat-latest`, a changing alias for the ChatGPT Instant model, and explicitly does not recommend ChatGPT models for API use. Source: [OpenAI model catalog](https://developers.openai.com/api/docs/models/all).
 
 ## Specialized models
 
-The catalog lists the following models outside its deprecated section. Image generation, audio, embeddings, and moderation need their corresponding API integrations; this package provides no dedicated helpers for them. Specialized reasoning models also require checking access and model-specific options.
+No dedicated client helpers are provided for these models.
 
-| Task | Model IDs | Purpose |
-| --- | --- | --- |
-| Image generation and editing | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | Detailed visual work or faster iteration |
-| Earlier image generation and editing | `gpt-image-2.5-sunburst`, `gpt-image-2.5-flare` | Earlier image-model generation still listed |
-| Full-duplex voice | `gpt-live-1.1` | Multilingual spoken conversations |
-| Realtime audio and tool use | `gpt-realtime-2.1`, `gpt-realtime-2.1-mini` | Voice interactions with reasoning and tools |
-| Other audio models | `gpt-realtime-1.5`, `gpt-audio-1.5` | Audio input/output; `gpt-audio-1.5` uses Chat Completions |
-| Streaming speech translation | `gpt-realtime-translate` | Speech-to-speech translation |
-| Realtime transcription | `gpt-live-transcribe`, `gpt-realtime-whisper` | Streaming speech-to-text |
-| File and Realtime transcription | `gpt-transcribe` | Speech-to-text |
-| Text embeddings | `text-embedding-3-large`, `text-embedding-3-small` | Vector representations for retrieval and similarity |
-| Earlier text embeddings | `text-embedding-ada-002` | Older embedding model still listed |
-| Moderation | `omni-moderation-latest` | Classification of potentially harmful text and images |
-| Authorized security research | `gpt-6-cyber`, `gpt-5.6-cyber` | Vulnerability research and security testing |
-| Life sciences | `gpt-rosalind-research` | Research reasoning for approved organizations |
-| Open weights | `gpt-oss-120b`, `gpt-oss-20b` | Downloadable model weights under Apache 2.0; deployment is a separate integration |
+| Task | Model IDs |
+| --- | --- |
+| Image generation and editing | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` |
+| Earlier image generation and editing | `gpt-image-2.5-sunburst`, `gpt-image-2.5-flare` |
+| Full-duplex voice | `gpt-live-1.1` |
+| Realtime audio and tool use | `gpt-realtime-2.1`, `gpt-realtime-2.1-mini` |
+| Other audio models | `gpt-realtime-1.5`, `gpt-audio-1.5` |
+| Streaming speech translation | `gpt-realtime-translate` |
+| Realtime transcription | `gpt-live-transcribe`, `gpt-realtime-whisper` |
+| File and Realtime transcription | `gpt-transcribe` |
+| Text embeddings | `text-embedding-3-large`, `text-embedding-3-small` |
+| Earlier text embeddings | `text-embedding-ada-002` |
+| Moderation | `omni-moderation-latest` |
+| Authorized security research | `gpt-6-cyber`, `gpt-5.6-cyber` |
+| Life sciences (restricted access) | `gpt-rosalind-research` |
+| Open weights | `gpt-oss-120b`, `gpt-oss-20b` |
 
-Source: [OpenAI model catalog](https://developers.openai.com/api/docs/models/all), checked December 8, 2026. The open-weight entries are included for reference; their presence in the catalog is not a promise of hosted API access.
+`gpt-audio-1.5` uses Chat Completions. The `gpt-oss` entries are downloadable weights under Apache 2.0. Source: [OpenAI model catalog](https://developers.openai.com/api/docs/models/all).
 
 ## Web search
 
 `call_openai_web_search()` uses `gpt-6-luna` with the Responses `web_search` tool. Override the model with `model=` or `web_search.model` in the configuration.
 
-OpenAI still documents `gpt-5-search-api` for existing Chat Completions search integrations. This client retains that ID as a registry reference but rejects it in both call paths because it uses Responses. Source: [OpenAI web-search guide](https://developers.openai.com/api/docs/guides/tools-web-search), checked December 8, 2026.
+OpenAI still documents `gpt-5-search-api` for existing Chat Completions search integrations. This client retains that ID as a registry reference but rejects it in both call paths because it uses Responses. Source: [OpenAI web-search guide](https://developers.openai.com/api/docs/guides/tools-web-search).
 
-## Retirement dates to check before migration
-
-**Deprecated** means retirement is announced but requests can continue until shutdown. **Shutdown** means the standard API no longer accepts requests. These models are not current choices for new integrations.
+## Announced shutdowns
 
 | Announced shutdown | Affected models or aliases |
 | --- | --- |
@@ -84,8 +76,4 @@ OpenAI still documents `gpt-5-search-api` for existing Chat Completions search i
 | April 1, 2027 | `gpt-5.1`, `gpt-5.3-codex`, `gpt-5.4-nano` |
 | June 1, 2027 | `gpt-live-1`, `gpt-realtime-2` |
 
-This is a selected migration checklist, not every affected snapshot. Registered `o3-mini`, `o4-mini`, search-preview, and deep-research models are already shut down and are blocked by this client. Other deprecated IDs outside the local registry are not automatically blocked. Source: [OpenAI deprecations](https://developers.openai.com/api/docs/deprecations), checked December 8, 2026.
-
-## Checking your account
-
-Use the authenticated [`GET /v1/models` endpoint](https://developers.openai.com/api/reference/resources/models/methods/list) to inspect models available to the API credentials you intend to use. Check any published shutdown date and the model's documented endpoint and parameters before selecting it. Being listed does not establish compatibility with every client method.
+The table groups affected aliases and families; individual snapshots are listed in [OpenAI deprecations](https://developers.openai.com/api/docs/deprecations). Registered `o3-mini`, `o4-mini`, search-preview, and deep-research models are already blocked. Shutdown checks cover only registered aliases and snapshots.
