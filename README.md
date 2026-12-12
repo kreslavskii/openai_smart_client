@@ -45,7 +45,7 @@ python -B scripts/model_data.py --list
 
 The catalog excludes models already shut down or scheduled to shut down by December 31, 2026. It covers more models than the client supports. Runtime metadata and restrictions are in [openai_types.py](openai_types.py).
 
-GPT-6.3 Astra is registered independently of account access. Select it explicitly:
+Select GPT-6.3 Astra explicitly:
 
 ```python
 text = call_openai(
@@ -53,7 +53,7 @@ text = call_openai(
 )
 ```
 
-See [GPT-6.3 Astra](MODEL_REFERENCE.md#gpt-63-astra) for persistent reasoning, pricing, and dated notes on knowledge and verification limits.
+See [GPT-6.3 Astra](MODEL_REFERENCE.md#gpt-63-astra) for supported modes, pricing, and the model's knowledge cutoff.
 
 ## Streaming
 
@@ -166,7 +166,7 @@ Registered shutdown aliases and snapshots are rejected before a request. `gpt-5-
 
 ## Upgrading from 2.1
 
-Version 2.2 registers `gpt-6.3-astra` for explicit selection and supports its persistent reasoning parameters through raw responses. See the [model reference](MODEL_REFERENCE.md#gpt-63-astra) for examples, compatible modes, knowledge limits, and live verification results. Default models remain unchanged from 2.1.
+Version 2.2 registers `gpt-6.3-astra` for explicit selection and supports its persistent reasoning parameters through raw responses. See the [model reference](MODEL_REFERENCE.md#gpt-63-astra) for examples, compatible modes, and the model's knowledge cutoff. Default models remain unchanged from 2.1.
 
 - The `stream` argument takes precedence over `defaults.stream`; structured JSON and web search always request complete responses.
 - `auto_escalate=True` retries invalid JSON only from Luna to Sol. Other selected models are preserved.

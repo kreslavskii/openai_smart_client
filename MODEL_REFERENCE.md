@@ -23,7 +23,7 @@ For registered Sol and Astra models, the client rejects reasoning effort `none` 
 
 ## GPT-6.3 Astra
 
-Registration is independent of account access. Select `model="gpt-6.3-astra"`; the default models and routing remain unchanged. API access errors propagate to the caller without replacing the selected model.
+Select `model="gpt-6.3-astra"` to use Astra. API access errors propagate to the caller without replacing the selected model.
 
 Ordinary requests accept reasoning effort `low`, `medium`, `high`, `xhigh`, or `max`; the client defaults to `medium`. Pro mode and the `ultrafast` service tier are unsupported; use ordinary reasoning and omit the tier or select `fast`. See the [migration guide](https://developers.openai.com/api/docs/guides/latest-model).
 
@@ -57,24 +57,7 @@ Background polling and cancellation belong to the caller. For continuations cont
 ### Notes as of December 12, 2026
 
 - The documented model knowledge cutoff is **May 18, 2026**; later facts need current sources.
-- Registration and request checks follow the official documentation available on the update date. Persistent reasoning is beta and its API may change.
-- Live access with the configured API key was confirmed on December 12, 2026. The checks below cover integration behavior; production quality, account quotas, billed charges, maximum context length, and 24-hour operation remain unverified. Registration does not depend on these account-specific results.
-
-### Live verification on December 12, 2026
-
-Endpoint: `https://api.openai.com/v1/`; Python SDK: `openai 3.66.0`. Model listing, retrieval, and an actual completed generation confirmed access to `gpt-6.3-astra`. All 26 bounded integration scenarios passed, along with 64 offline regression tests, Ruff, and catalog validation.
-
-| Area | Verified result |
-| --- | --- |
-| Public text, streaming, and strict JSON helpers | Expected text, complete stream, and parsed schema-conforming JSON |
-| Reasoning and service tier | `low`, `medium`, `high`, `xhigh`, `max`, and an actual `fast` response |
-| Web search | Required search call, sources, and URL citations |
-| Function calling | Correct arguments and SDK continuation with the tool result and complete output history |
-| Multimodal raw requests | Red image recognized; one-second silent audio accepted and identified as having no speech |
-| Background and persistent reasoning | Completed jobs retrieved; hosted `clock` and deadline items preserved; stored test responses deleted |
-| Invalid parameters (12 cases) | API returned HTTP 400 for unsupported effort, Pro/Ultrafast/Flex, sampling/logprobs, and conflicting or missing persistent settings |
-
-Inputs were synthetic, output limits were 64-2,048 tokens, and background polling was bounded to 40 seconds per job. All jobs completed; no test jobs remain running. The temporary test runner was removed after verification.
+- Persistent reasoning is in beta; its API may change.
 
 ## Other text models still listed
 
