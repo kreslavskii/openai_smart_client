@@ -2,7 +2,7 @@
 
 A synchronous Python wrapper around the OpenAI Responses API for text, streaming, structured JSON, and web search.
 
-**Version 2.1.0 | December 8, 2026 | Python 3.10+**
+**Version 2.2.0 | December 12, 2026 | Python 3.10+**
 
 [Model reference](MODEL_REFERENCE.md) | [Model catalog](data/models.json) | [Client API](openai_client.py) | [Configuration](openai_config.py) | [Checks](.github/workflows/checks.yml)
 
@@ -43,7 +43,17 @@ print(text)
 python -B scripts/model_data.py --list
 ```
 
-The catalog covers more models than the client supports. Runtime metadata and restrictions are in [openai_types.py](openai_types.py).
+The catalog excludes models already shut down or scheduled to shut down by December 31, 2026. It covers more models than the client supports. Runtime metadata and restrictions are in [openai_types.py](openai_types.py).
+
+GPT-6.3 Astra is registered independently of account access. Select it explicitly:
+
+```python
+text = call_openai(
+    "Review this design: ...", model="gpt-6.3-astra", reasoning_effort="high"
+)
+```
+
+See [GPT-6.3 Astra](MODEL_REFERENCE.md#gpt-63-astra) for persistent reasoning, pricing, and dated notes on knowledge and verification limits.
 
 ## Streaming
 
@@ -56,7 +66,7 @@ with closing(call_openai("Explain generators.", stream=True)) as parts:
         print(part, end="", flush=True)
 ```
 
-Requests start on first iteration. Failed or incomplete responses, refusals, and a missing `response.completed` raise even after partial output. Exhaust or close the iterator to release the HTTP response.
+Requests start on first iteration. Failed or incomplete responses, refusals, and a missing `response.completed` raise even after partial output. Exhaust or close the iterator to release the HTTP response. The `stream` argument overrides `defaults.stream`; structured JSON and web search always use complete responses.
 
 ## Structured JSON
 
@@ -117,7 +127,7 @@ with openai_client() as client:
 
 The context manager reuses one HTTP client for sequential calls. An explicit `model=` takes precedence over automatic selection. With `auto_model=True`, an estimated token threshold or keywords in long instructions can select Sol. JSON output and text verbosity alone keep Luna. These rules do not assess task difficulty.
 
-For a custom policy, call `choose_model(..., cfg=RoutingConfig(...))` and pass the result as `model=`. Set `force_capable_on_strict_schema=True` in that policy to select the capable model for JSON output. Invalid JSON can trigger a second request only when `auto_escalate=True`; a request already using the capable model is not repeated by that mechanism. This checks JSON syntax, not factual accuracy or business rules.
+For a custom policy, call `choose_model(..., cfg=RoutingConfig(...))` and pass the result as `model=`. Set `force_capable_on_strict_schema=True` in that policy to select the capable model for JSON output. With `auto_escalate=True`, invalid JSON can trigger one retry from the default cheap model (`gpt-6-luna`) to the default capable model (`gpt-6.2-sol`). Other selected models keep their identity, including Astra and custom model IDs. This checks JSON syntax, not factual accuracy or business rules.
 
 ## Configuration
 
@@ -147,12 +157,20 @@ Empty or null YAML uses defaults. The root and `web_search` must be mappings or 
 
 - `max_retries` counts additional SDK attempts.
 - `max_completion_tokens` maps to `max_output_tokens`, including reasoning tokens.
-- Active registered GPT-6 models default to `reasoning.effort="medium"`. Sampling parameters require effort `none`, which `gpt-6.2-sol` and `gpt-6.2-astra` reject.
+- Active registered GPT-6 models default to `reasoning.effort="medium"`, except when using persistent reasoning with GPT-6.3 Astra. Client sampling checks require effort `none`, which registered Sol and Astra models reject.
 - `system_prompt` becomes a developer message in `input`, making repeated guidance eligible for caching. Use `instructions=` for guidance specific to one request.
 - With `previous_response_id`, send persistent developer guidance on the first request; it stays in history.
 - Background jobs require `return_raw=True`; the wrapper does not poll them.
 
 Registered shutdown aliases and snapshots are rejected before a request. `gpt-5-search-api` is also rejected: this client uses Responses, not Chat Completions.
+
+## Upgrading from 2.1
+
+Version 2.2 registers `gpt-6.3-astra` for explicit selection and supports its persistent reasoning parameters through raw responses. See the [model reference](MODEL_REFERENCE.md#gpt-63-astra) for examples, compatible modes, knowledge limits, and live verification results. Default models remain unchanged from 2.1.
+
+- The `stream` argument takes precedence over `defaults.stream`; structured JSON and web search always request complete responses.
+- `auto_escalate=True` retries invalid JSON only from Luna to Sol. Other selected models are preserved.
+- The catalog and runtime registry exclude models already shut down or scheduled to shut down by December 31, 2026.
 
 ## Upgrading from 2.0
 
@@ -190,6 +208,6 @@ python -B scripts/model_data.py --candidate _work/models.candidate.json
 
 `--check-remote` compares official source hashes. `--candidate` writes a separate catalog. Review the candidate against its sources, update affected entries in `openai_types.py`, replace `data/models.json`, and run `scripts/check.py`. Delete the scratch candidate afterward.
 
-Validation rejects catalogs older than 30 days and models past their shutdown date without a matching lifecycle state.
+Retrieval and validation exclude models already shut down or scheduled to shut down by December 31, 2026, and any later shutdown dates that have passed. Validation also rejects catalogs older than 30 days.
 
 [GitHub Actions](.github/workflows/checks.yml) runs checks on pushes and pull requests. Source comparison runs on manual dispatch and Mondays at 06:17 UTC (09:17 Moscow time). Catalog updates require manual acceptance.

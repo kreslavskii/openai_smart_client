@@ -158,6 +158,14 @@ MODELS_REGISTRY: dict[str, ModelInfo] = {
         cached_input_cost_per_m=0.10,
         notes="Everyday capable model (SDK default examples)",
     ),
+    "gpt-6.3-astra": ModelInfo(
+        "gpt-6.3-astra",
+        ModelCategory.RESEARCH,
+        8.00,
+        40.00,
+        cached_input_cost_per_m=0.40,
+        notes="Reasoning and research model. Persistent reasoning beta; no pro, ultrafast, or flex.",
+    ),
     "gpt-6.2-astra": ModelInfo(
         "gpt-6.2-astra",
         ModelCategory.RESEARCH,
@@ -231,61 +239,6 @@ MODELS_REGISTRY: dict[str, ModelInfo] = {
         lifecycle=ModelLifecycle.DEPRECATED,
         shutdown_date="2027-01-14",
         notes="Replace with gpt-6-luna",
-    ),
-    # Shutdown — kept so resolve_snapshot / docs can warn clearly
-    "o3-mini": ModelInfo(
-        "o3-mini-2025-01-31",
-        ModelCategory.STANDARD,
-        1.10,
-        4.40,
-        lifecycle=ModelLifecycle.SHUTDOWN,
-        shutdown_date="2026-10-23",
-        notes="Shutdown; use gpt-6.2-sol",
-    ),
-    "o4-mini": ModelInfo(
-        "o4-mini-2025-04-16",
-        ModelCategory.STANDARD,
-        1.10,
-        4.40,
-        lifecycle=ModelLifecycle.SHUTDOWN,
-        shutdown_date="2026-10-23",
-        notes="Shutdown; use gpt-6.1-terra or gpt-6.2-sol",
-    ),
-    "gpt-4o-search-preview": ModelInfo(
-        "gpt-4o-search-preview",
-        ModelCategory.SEARCH,
-        2.50,
-        10.00,
-        lifecycle=ModelLifecycle.SHUTDOWN,
-        shutdown_date="2026-07-23",
-        notes="Shutdown; use Responses web_search",
-    ),
-    "gpt-4o-mini-search-preview": ModelInfo(
-        "gpt-4o-mini-search-preview",
-        ModelCategory.SEARCH,
-        0.15,
-        0.60,
-        lifecycle=ModelLifecycle.SHUTDOWN,
-        shutdown_date="2026-07-23",
-        notes="Shutdown; use Responses web_search",
-    ),
-    "o3-deep-research": ModelInfo(
-        "o3-deep-research",
-        ModelCategory.RESEARCH,
-        1.10,
-        4.40,
-        lifecycle=ModelLifecycle.SHUTDOWN,
-        shutdown_date="2026-07-23",
-        notes="Shutdown; use gpt-6.2-astra + web_search (background for long runs)",
-    ),
-    "o4-mini-deep-research": ModelInfo(
-        "o4-mini-deep-research",
-        ModelCategory.RESEARCH,
-        1.10,
-        4.40,
-        lifecycle=ModelLifecycle.SHUTDOWN,
-        shutdown_date="2026-07-23",
-        notes="Shutdown; use gpt-6.2-astra + web_search",
     ),
 }
 
@@ -413,6 +366,8 @@ def estimate_tokens(text: str) -> int:
     """
     if not text:
         return 0
+    if text.isascii():
+        return max(1, len(text) // 4)
     weight = 0
     for ch in text:
         weight += 1 if ord(ch) < 128 else 2
@@ -431,6 +386,8 @@ def _keyword_hits(text: str, keywords: tuple[str, ...]) -> int:
             if kw_l in lowered:
                 hits += 1
         else:
+            if kw_l not in lowered:
+                continue
             if re.search(rf"(?<!\w){re.escape(kw_l)}(?!\w)", lowered, flags=re.UNICODE):
                 hits += 1
     return hits

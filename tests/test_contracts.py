@@ -177,9 +177,54 @@ class ModelDataTests(unittest.TestCase):
         for name, info in base.package.MODELS_REGISTRY.items():
             with self.subTest(model=name):
                 self.assertEqual(info.lifecycle.value, catalog[name]["status"])
+                self.assertNotEqual(info.lifecycle, base.package.ModelLifecycle.SHUTDOWN)
                 deadline = data["shutdown_dates"].get(name) or data["shutdown_dates"].get(info.snapshot)
                 if deadline:
                     self.assertEqual(info.shutdown_date, deadline)
+                    self.assertGreater(date.fromisoformat(deadline),
+                                       model_data.EXCLUDE_SHUTDOWN_THROUGH)
+
+    def test_retrieval_excludes_shutdown_models_and_year_end_deadlines(self):
+        documents = {
+            "catalog": (
+                "## Flagship models\n"
+                "- [Sol](/api/docs/models/gpt-6.2-sol.md): Work\n"
+                "## Deprecated models\n"
+                "- [Retired](/api/docs/models/retired-example.md): Shut down.\n"
+                "- [Year end](/api/docs/models/year-end-example.md): Deprecated.\n"
+                "- [Next year](/api/docs/models/next-year-example.md): Deprecated.\n"
+            ),
+            "deprecations": (
+                "## Upcoming deprecations\n"
+                "| Dec 31, 2026 | `year-end-example`, `year-end-example-2026-01-01` | Deprecated |\n"
+                "| Jan 1, 2027 | `next-year-example`, `next-year-example-2026-01-01` | Deprecated |\n"
+                "| Jan 2, 2027 | `retired-example-2026-01-01` | Deprecated |\n"
+                "## Feature deprecations\n"
+            ),
+            "pricing": "",
+            "search": "",
+        }
+        by_url = {model_data.SOURCES[name]: value.encode() for name, value in documents.items()}
+        with patch.object(model_data, "urlopen", side_effect=lambda url, **kw: io.BytesIO(by_url[url])), \
+             patch.object(model_data, "date", wraps=date) as calendar:
+            for today, expected in (
+                (date(2026, 12, 12), ["gpt-6.2-sol", "next-year-example"]),
+                (date(2027, 1, 1), ["gpt-6.2-sol"]),
+            ):
+                with self.subTest(today=today):
+                    calendar.today.return_value = today
+                    data = model_data.retrieve()
+                    self.assertEqual([item["id"] for item in data["models"]], expected)
+                    self.assertTrue(all(name.startswith("next-year-example")
+                                        for name in data["shutdown_dates"]))
+                    self.assertEqual(len(data["shutdown_dates"]), 2 if len(expected) == 2 else 0)
+                    model_data.validate(data, today)
+
+    def test_validation_rejects_shutdown_entries(self):
+        data = json.loads(model_data.DATA.read_text(encoding="utf-8"))
+        data["models"][0]["status"] = "shutdown"
+        with self.assertRaisesRegex(ValueError, "already shut down"):
+            model_data.validate(data, date.fromisoformat(data["retrieved_on"]))
 
     def test_catalog_parser_rejects_unrecognized_retirement_labels(self):
         text = ('## Flagship models\n- [Sol](/api/docs/models/gpt-6.2-sol.md): Work\n'
@@ -193,8 +238,8 @@ class ModelDataTests(unittest.TestCase):
         model_data.validate(data, retrieved)
         with self.assertRaisesRegex(ValueError, "days old"):
             model_data.validate(data, retrieved + timedelta(days=31))
-        data["shutdown_dates"]["gpt-6.2-sol"] = retrieved.isoformat()
-        with self.assertRaisesRegex(ValueError, "Retirement date reached"):
+        data["shutdown_dates"]["gpt-6.2-sol"] = model_data.EXCLUDE_SHUTDOWN_THROUGH.isoformat()
+        with self.assertRaisesRegex(ValueError, "shutdown exclusion period"):
             model_data.validate(data, retrieved)
 
 

@@ -5,6 +5,7 @@ Text, structured output, and web search all go through the Responses API.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import warnings
@@ -29,6 +30,7 @@ from .openai_config import (
 )
 from .openai_types import (
     _ALLOWED_ROLES,
+    _DEFAULT_ROUTING_CONFIG,
     _FORBIDDEN_TEXT_KWARGS,
     _get_model_info,
     _REASONING_SAMPLING_PARAMS,
@@ -40,7 +42,6 @@ from .openai_types import (
     SearchContextSize,
     ToolChoice,
     choose_model,
-    maybe_escalate,
     warn_model_lifecycle,
 )
 
@@ -330,11 +331,38 @@ class OpenAIClient:
         )
         reasoning = params.get("reasoning")
         reasoning = dict(reasoning) if isinstance(reasoning, dict) else {}
-        if apply_reasoning and self.config.reasoning_effort:
+        is_astra_63 = info is not None and info.snapshot == "gpt-6.3-astra"
+        experimental = reasoning.get("experimental")
+        persistent = (
+            is_astra_63
+            and isinstance(experimental, dict)
+            and "persistent" in experimental
+        )
+        if persistent:
+            settings = experimental["persistent"]
+            if not isinstance(settings, dict) or settings.get("deadline") != "24h":
+                raise ValueError("Persistent reasoning requires deadline='24h'.")
+            if "effort" in reasoning:
+                raise ValueError("Omit reasoning effort when using persistent reasoning.")
+            tools = list(params.get("tools") or [])
+            if not any(isinstance(tool, dict) and tool.get("type") == "clock" for tool in tools):
+                raise ValueError("Persistent reasoning requires the clock tool.")
+            params["tools"] = tools
+            if "conversation" in params or "truncation" in params:
+                raise ValueError("Persistent reasoning does not support conversation or truncation.")
+        if apply_reasoning and not persistent and self.config.reasoning_effort:
             reasoning.setdefault("effort", self.config.reasoning_effort)
         if reasoning:
             params["reasoning"] = reasoning
         effort = reasoning.get("effort")
+
+        if is_astra_63:
+            if effort is not None and effort not in ("low", "medium", "high", "xhigh", "max"):
+                raise ValueError(f"{model} requires reasoning effort low, medium, high, xhigh, or max.")
+            if reasoning.get("mode") == "pro":
+                raise ValueError(f"{model} does not support reasoning mode pro. Omit mode.")
+            if params.get("service_tier") in ("ultrafast", "flex"):
+                raise ValueError(f"{model} does not support this service_tier. Use fast or omit it.")
 
         if (
             effort == "none"
@@ -525,7 +553,7 @@ class OpenAIClient:
                 msgs, strict_schema="response_format" in kwargs or json_format
             )
 
-        request_params = self._prepare_responses_params(kwargs)
+        request_params = self._prepare_responses_params({**kwargs, "stream": stream})
         model = request_params.get("model", self.config.model)
         if resolve_snapshot and model in MODELS_REGISTRY:
             model = MODELS_REGISTRY[model].snapshot
@@ -540,7 +568,6 @@ class OpenAIClient:
         request_params["input"] = items
 
         if stream:
-            request_params["stream"] = True
             if return_raw:
                 return self._create(request_params, return_raw=True)
 
@@ -571,10 +598,10 @@ class OpenAIClient:
         """Call expecting JSON. ``response_format`` is sent as ``text.format``.
 
         Prefer ``{"type": "json_schema", ...}`` with ``strict: true``.
-        ``json_object`` is still accepted and warns. Escalation to the capable
-        model is off unless ``auto_escalate=True``.
+        ``json_object`` is still accepted and warns. With ``auto_escalate=True``,
+        only the default cheap model can retry on the default capable model.
         """
-        if kwargs.get("stream") is True:
+        if kwargs.pop("stream", False):
             raise ValueError(
                 "call_structured does not support stream=True (needs complete JSON)"
             )
@@ -610,15 +637,24 @@ class OpenAIClient:
             raise ValueError("Expected string, but got non-string result")
 
         if auto_escalate and fmt_type in {"json_object", "json_schema"}:
-            escalate_to = maybe_escalate(text, strict_schema=True)
+            try:
+                parsed = json.loads(text)
+            except json.JSONDecodeError:
+                escalate_to = _DEFAULT_ROUTING_CONFIG.default_capable
+            else:
+                return parsed if parse else text
+
             current_model = kwargs.get(
                 "model", (self.config.defaults or {}).get("model", self.config.model)
             )
             current_info = _get_model_info(current_model)
             current_snapshot = current_info.snapshot if current_info else current_model
-            target_info = _get_model_info(escalate_to) if escalate_to else None
+            cheap_model = _DEFAULT_ROUTING_CONFIG.default_cheap
+            cheap_info = _get_model_info(cheap_model)
+            cheap_snapshot = cheap_info.snapshot if cheap_info else cheap_model
+            target_info = _get_model_info(escalate_to)
             target_snapshot = target_info.snapshot if target_info else escalate_to
-            if escalate_to and target_snapshot != current_snapshot:
+            if current_snapshot == cheap_snapshot and target_snapshot != current_snapshot:
                 logger.info(
                     "Structured output invalid JSON; escalating %s -> %s",
                     current_model,
@@ -682,7 +718,7 @@ class OpenAIClient:
         if location is None:
             location = ws_config.user_location
 
-        request_params = self._prepare_responses_params(kwargs)
+        request_params = self._prepare_responses_params({**kwargs, "stream": False})
         effective_model = request_params.get("model", self.config.model)
         if resolve_snapshot and effective_model in MODELS_REGISTRY:
             effective_model = MODELS_REGISTRY[effective_model].snapshot

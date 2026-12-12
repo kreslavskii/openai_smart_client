@@ -1,79 +1,29 @@
 {
   "schema_version": 1,
-  "retrieved_on": "2026-12-08",
+  "retrieved_on": "2026-12-12",
   "sources": {
     "catalog": {
       "url": "https://developers.openai.com/api/docs/models/all.md",
-      "sha256": "98d7c614026863b4ad4b9f1e3eeba815f867450056907bdfae0b8f798371ba93"
+      "sha256": "7ca4aae151784337461bb6f14046374c748ec3cfe2a3b5b25dbb663dced2e382"
     },
     "deprecations": {
       "url": "https://developers.openai.com/api/docs/deprecations.md",
-      "sha256": "aefad6149ce4cafcedbede5d016a48b8be7252cac5e9a44321a80390d19ceeed"
+      "sha256": "bd6a30aac0a8baed79aaeebe4d941fc73c938455a6a3008614e1de47fd322541"
     },
     "pricing": {
       "url": "https://developers.openai.com/api/docs/pricing.md",
-      "sha256": "c78ae71a88b175dad7559ac2afe9a6eddf60f3ef320c51db43527d22303a6aca"
+      "sha256": "2301e924118d49f37bc8260114bde9bef306e20ba1676746f84f9ac4d80bebde"
     },
     "search": {
       "url": "https://developers.openai.com/api/docs/guides/tools-web-search.md",
-      "sha256": "f260b97b5d1b15a16e51a673cfeb47e6973c2c734bc620bec26061a77f5c7e56"
+      "sha256": "a99e7ec823bfec38e4f96bf68f726a3b0d0d937785ceded621a4d99b06d7c100"
     }
   },
   "models": [
     {
-      "id": "babbage-002",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
       "id": "chat-latest",
       "category": "ChatGPT models",
       "status": "active"
-    },
-    {
-      "id": "chatgpt-4o-latest",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "chatgpt-image-latest",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "codex-mini-latest",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "computer-use-preview",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "davinci-002",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "gpt-3.5-turbo",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "gpt-4",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "gpt-4-turbo",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "gpt-4-turbo-preview",
-      "category": "Deprecated models",
-      "status": "shutdown"
     },
     {
       "id": "gpt-4.1",
@@ -86,44 +36,14 @@
       "status": "deprecated"
     },
     {
-      "id": "gpt-4.1-nano",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "gpt-4.5-preview",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
       "id": "gpt-4o",
       "category": "Deprecated models",
       "status": "deprecated"
     },
     {
-      "id": "gpt-4o-audio-preview",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
       "id": "gpt-4o-mini",
       "category": "Deprecated models",
       "status": "deprecated"
-    },
-    {
-      "id": "gpt-4o-mini-audio-preview",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "gpt-4o-mini-realtime-preview",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "gpt-4o-mini-search-preview",
-      "category": "Deprecated models",
-      "status": "shutdown"
     },
     {
       "id": "gpt-4o-mini-transcribe",
@@ -136,52 +56,12 @@
       "status": "deprecated"
     },
     {
-      "id": "gpt-4o-realtime-preview",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "gpt-4o-search-preview",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
       "id": "gpt-4o-transcribe",
       "category": "Deprecated models",
       "status": "deprecated"
     },
     {
       "id": "gpt-4o-transcribe-diarize",
-      "category": "Deprecated models",
-      "status": "deprecated"
-    },
-    {
-      "id": "gpt-5",
-      "category": "Deprecated models",
-      "status": "deprecated"
-    },
-    {
-      "id": "gpt-5-chat-latest",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "gpt-5-codex",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "gpt-5-mini",
-      "category": "Deprecated models",
-      "status": "deprecated"
-    },
-    {
-      "id": "gpt-5-nano",
-      "category": "Deprecated models",
-      "status": "deprecated"
-    },
-    {
-      "id": "gpt-5-pro",
       "category": "Deprecated models",
       "status": "deprecated"
     },
@@ -196,49 +76,14 @@
       "status": "deprecated"
     },
     {
-      "id": "gpt-5.1-chat-latest",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "gpt-5.1-codex",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "gpt-5.1-codex-max",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "gpt-5.1-codex-mini",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
       "id": "gpt-5.2",
       "category": "More models",
       "status": "active"
     },
     {
-      "id": "gpt-5.2-chat-latest",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "gpt-5.2-codex",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
       "id": "gpt-5.2-pro",
       "category": "More models",
       "status": "active"
-    },
-    {
-      "id": "gpt-5.3-chat-latest",
-      "category": "Deprecated models",
-      "status": "shutdown"
     },
     {
       "id": "gpt-5.3-codex",
@@ -327,11 +172,16 @@
     },
     {
       "id": "gpt-6.2-astra",
-      "category": "Flagship models",
+      "category": "More models",
       "status": "active"
     },
     {
       "id": "gpt-6.2-sol",
+      "category": "Flagship models",
+      "status": "active"
+    },
+    {
+      "id": "gpt-6.3-astra",
       "category": "Flagship models",
       "status": "active"
     },
@@ -359,21 +209,6 @@
       "id": "gpt-daybreak-red-latest",
       "category": "Deprecated models",
       "status": "deprecated"
-    },
-    {
-      "id": "gpt-image-1",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "gpt-image-1-mini",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "gpt-image-1.5",
-      "category": "Deprecated models",
-      "status": "shutdown"
     },
     {
       "id": "gpt-image-2",
@@ -476,56 +311,6 @@
       "status": "active"
     },
     {
-      "id": "o1",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "o1-mini",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "o1-preview",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "o1-pro",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "o3",
-      "category": "Deprecated models",
-      "status": "deprecated"
-    },
-    {
-      "id": "o3-deep-research",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "o3-mini",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "o3-pro",
-      "category": "Deprecated models",
-      "status": "deprecated"
-    },
-    {
-      "id": "o4-mini",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "o4-mini-deep-research",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
       "id": "omni-moderation-latest",
       "category": "More models",
       "status": "active"
@@ -544,16 +329,6 @@
       "id": "text-embedding-ada-002",
       "category": "Embedding models",
       "status": "active"
-    },
-    {
-      "id": "text-moderation-latest",
-      "category": "Deprecated models",
-      "status": "shutdown"
-    },
-    {
-      "id": "text-moderation-stable",
-      "category": "Deprecated models",
-      "status": "shutdown"
     },
     {
       "id": "tts-1",
@@ -589,14 +364,6 @@
     "gpt-4o-realtime": "2027-01-20",
     "gpt-4o-transcribe": "2027-02-26",
     "gpt-4o-transcribe-diarize": "2027-02-26",
-    "gpt-5": "2026-12-11",
-    "gpt-5-2025-08-07": "2026-12-11",
-    "gpt-5-mini": "2026-12-11",
-    "gpt-5-mini-2025-08-07": "2026-12-11",
-    "gpt-5-nano": "2026-12-11",
-    "gpt-5-nano-2025-08-07": "2026-12-11",
-    "gpt-5-pro": "2026-12-11",
-    "gpt-5-pro-2025-10-06": "2026-12-11",
     "gpt-5.1": "2027-04-01",
     "gpt-5.1-2025-11-13": "2027-04-01",
     "gpt-5.3-codex": "2027-04-01",
@@ -615,10 +382,6 @@
     "gpt-realtime-2025-08-28": "2027-01-20",
     "gpt-realtime-mini": "2027-01-20",
     "gpt-realtime-mini-2025-12-15": "2027-01-20",
-    "o3": "2026-12-11",
-    "o3-2025-04-16": "2026-12-11",
-    "o3-pro": "2026-12-11",
-    "o3-pro-2025-06-10": "2026-12-11",
     "tts-1": "2027-01-06",
     "tts-1-hd": "2027-01-06",
     "whisper-1": "2027-02-26"

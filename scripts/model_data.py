@@ -13,6 +13,7 @@ from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "models.json"
+EXCLUDE_SHUTDOWN_THROUGH = date(2026, 12, 31)
 SOURCES = {
     "catalog": "https://developers.openai.com/api/docs/models/all.md",
     "deprecations": "https://developers.openai.com/api/docs/deprecations.md",
@@ -75,9 +76,21 @@ def retrieve() -> dict:
     if "gpt-5-search-api" in documents["search"]:
         models.append({"id": "gpt-5-search-api", "category": "Chat Completions search",
                        "status": "active"})
-    return {"schema_version": 1, "retrieved_on": date.today().isoformat(),
+    today = date.today()
+    cutoff = max(today, EXCLUDE_SHUTDOWN_THROUGH).isoformat()
+    shutdown_dates = parse_retirements(documents["deprecations"])
+    excluded = {item["id"] for item in models if item["status"] == "shutdown"}
+    excluded.update(model for model, deadline in shutdown_dates.items() if deadline <= cutoff)
+    models = [item for item in models if item["id"] not in excluded]
+    shutdown_dates = {
+        model: deadline for model, deadline in shutdown_dates.items()
+        if deadline > cutoff
+        and model not in excluded
+        and re.sub(r"-\d{4}-\d{2}-\d{2}$", "", model) not in excluded
+    }
+    return {"schema_version": 1, "retrieved_on": today.isoformat(),
             "sources": sources, "models": sorted(models, key=lambda item: item["id"]),
-            "shutdown_dates": parse_retirements(documents["deprecations"])}
+            "shutdown_dates": shutdown_dates}
 
 
 def validate(data: dict, today: date) -> None:
@@ -96,13 +109,13 @@ def validate(data: dict, today: date) -> None:
         if model["id"] in ids or not re.fullmatch(r"[\w.-]+", model["id"]):
             raise ValueError(f"Invalid or duplicate model ID: {model['id']}")
         ids.add(model["id"])
-        if model["status"] not in {"active", "deprecated", "shutdown"}:
+        if model["status"] == "shutdown":
+            raise ValueError("Catalog contains a model already shut down")
+        if model["status"] not in {"active", "deprecated"}:
             raise ValueError(f"Invalid lifecycle: {model['id']}")
-    for model, value in data["shutdown_dates"].items():
-        if date.fromisoformat(value) <= today:
-            record = next((item for item in data["models"] if item["id"] == model), None)
-            if record and record["status"] != "shutdown":
-                raise ValueError(f"Retirement date reached: {model}; review lifecycle")
+    cutoff = max(today, EXCLUDE_SHUTDOWN_THROUGH)
+    if any(date.fromisoformat(value) <= cutoff for value in data["shutdown_dates"].values()):
+        raise ValueError("Catalog contains a date within the shutdown exclusion period")
 
 
 def main() -> int:

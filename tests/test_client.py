@@ -117,6 +117,65 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(list(self.client().call("test", stream=True)), ["OK"])
         self.assertTrue(self.bodies[0].closed)
 
+    def test_non_streaming_calls_override_stream_defaults(self):
+        self.results = [response("{}")]
+        client = self.client(defaults={"stream": True})
+        for raw in (False, True):
+            calls = (
+                (client.call, {}),
+                (client.call_web_search, {}),
+                (package.call_openai, {"client": client}),
+                (package.call_openai_web_search, {"client": client}),
+            )
+            for method, options in calls:
+                with self.subTest(method=method.__name__, raw=raw):
+                    result = method("test", stream=False, return_raw=raw, **options)
+                    self.assertEqual(result.output_text if raw else result, "{}")
+                    self.assertIs(self.requests[-1]["stream"], False)
+        for method, options in (
+            (client.call_structured, {}),
+            (package.call_openai_structured, {"client": client}),
+        ):
+            with self.subTest(method=method.__name__):
+                result = method("test", stream=False, response_format={
+                    "type": "json_schema", "json_schema": {
+                        "name": "empty", "strict": True,
+                        "schema": {"type": "object", "properties": {},
+                                   "additionalProperties": False},
+                    },
+                }, **options)
+                self.assertEqual(result, {})
+                self.assertIs(self.requests[-1]["stream"], False)
+        self.assertEqual(client.config.defaults, {"stream": True})
+        self.assertFalse(self.sdk.is_closed())
+
+    def test_stream_argument_overrides_defaults_and_closes_response(self):
+        self.events = [delta(), delta("more"), terminal()]
+        for default in (False, True):
+            client = self.client(defaults={"stream": default})
+            for raw in (False, True):
+                for method, options in (
+                    (client.call, {}),
+                    (package.call_openai, {"client": client}),
+                ):
+                    with self.subTest(default=default, raw=raw, method=method.__name__):
+                        iterator = method("test", stream=True, return_raw=raw, **options)
+                        try:
+                            part = next(iterator)
+                            self.assertEqual(part.delta if raw else part, "OK")
+                            self.assertIs(self.requests[-1]["stream"], True)
+                        finally:
+                            iterator.close()
+                        self.assertTrue(self.bodies[-1].closed)
+                        self.assertFalse(self.sdk.is_closed())
+
+    def test_structured_stream_is_rejected_before_transport(self):
+        with self.assertRaisesRegex(ValueError, "does not support stream=True"):
+            self.client().call_structured(
+                "test", response_format={"type": "json_object"}, stream=True,
+            )
+        self.assertEqual(self.requests, [])
+
     def test_unsuccessful_terminal_events_raise(self):
         for status, error in [("failed", "test failure"),
                               ("incomplete", "max_output_tokens")]:
@@ -239,12 +298,19 @@ class ClientTests(unittest.TestCase):
 
     def test_shutdown_aliases_and_snapshots_never_reach_transport(self):
         client = self.client()
-        for name in ("o3-mini", "o3-mini-2025-01-31", "o4-mini-2025-04-16"):
-            for resolve in (False, True):
-                for method in (client.call, client.call_web_search):
-                    with self.subTest(model=name, resolve=resolve, method=method):
-                        with self.assertRaisesRegex(ValueError, "shut down"):
-                            method("test", model=name, resolve_snapshot=resolve)
+        entry = package.ModelInfo(
+            snapshot="retired-example-2026-01-01", category=package.ModelCategory.STANDARD,
+            input_cost_per_m=0, output_cost_per_m=0,
+            lifecycle=package.ModelLifecycle.SHUTDOWN, shutdown_date="2026-01-02",
+        )
+        with patch.dict(package.MODELS_REGISTRY, {"retired-example": entry}), \
+             self.assertLogs(client_module.warn_model_lifecycle.__module__, level="WARNING"):
+            for name in ("retired-example", entry.snapshot):
+                for resolve in (False, True):
+                    for method in (client.call, client.call_web_search):
+                        with self.subTest(model=name, resolve=resolve, method=method):
+                            with self.assertRaisesRegex(ValueError, "shut down"):
+                                method("test", model=name, resolve_snapshot=resolve)
         self.assertEqual(self.requests, [])
 
     def test_equivalent_prompt_and_messages_choose_same_model(self):
@@ -292,6 +358,32 @@ class ClientTests(unittest.TestCase):
                 self.assertEqual(self.structured(client, auto_model=auto_model), {"ok": True})
                 self.assertEqual([r["model"] for r in self.requests],
                                  ["gpt-6-luna", "gpt-6.2-sol"])
+
+    def test_escalation_reuses_valid_json_parse(self):
+        client = self.client()
+        for text, expected in (("null", None), ("false", False), ("0", 0),
+                               ("[]", []), ('{"ok":true}', {"ok": True})):
+            for parse in (False, True):
+                with self.subTest(text=text, parse=parse), \
+                     patch.object(client, "call", return_value=text) as call, \
+                     patch.object(json, "loads", wraps=json.loads) as loads:
+                    result = self.structured(client, parse=parse)
+                    self.assertEqual(result, expected if parse else text)
+                    loads.assert_called_once_with(text)
+                    call.assert_called_once()
+
+    def test_escalation_preserves_unparsed_output(self):
+        for model, replies in (
+            ("gpt-6-luna", ["invalid JSON", '{"ok":true}']),
+            ("gpt-6-luna", ["invalid JSON", "still invalid"]),
+            ("gpt-6.2-sol", ["invalid JSON"]),
+        ):
+            with self.subTest(model=model, replies=replies):
+                self.results = [response(text) for text in replies]
+                self.requests.clear()
+                result = self.structured(self.client(model=model), parse=False)
+                self.assertEqual(result, replies[-1])
+                self.assertEqual(len(self.requests), len(replies))
 
     def test_temperature_precedence(self):
         client = self.client(model="gpt-6-luna", reasoning_effort="none",
