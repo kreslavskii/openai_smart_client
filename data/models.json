@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "retrieved_on": "2026-12-12",
+  "retrieved_on": "2026-12-16",
   "sources": {
     "catalog": {
       "url": "https://developers.openai.com/api/docs/models/all.md",
@@ -8,15 +8,15 @@
     },
     "deprecations": {
       "url": "https://developers.openai.com/api/docs/deprecations.md",
-      "sha256": "bd6a30aac0a8baed79aaeebe4d941fc73c938455a6a3008614e1de47fd322541"
+      "sha256": "523f2b661e1d47758cb81214e51dec3710d7bae4b8290fd6dc2735c249986a9e"
     },
     "pricing": {
       "url": "https://developers.openai.com/api/docs/pricing.md",
-      "sha256": "2301e924118d49f37bc8260114bde9bef306e20ba1676746f84f9ac4d80bebde"
+      "sha256": "90cf651d892771946e30bc821237c81e91666e1103491abe80000e2b36e5051d"
     },
     "search": {
       "url": "https://developers.openai.com/api/docs/guides/tools-web-search.md",
-      "sha256": "a99e7ec823bfec38e4f96bf68f726a3b0d0d937785ceded621a4d99b06d7c100"
+      "sha256": "04704e2279410615b49c31b33c83494b496e2368a50336d577a7ef7a5758ff38"
     }
   },
   "models": [
@@ -347,11 +347,15 @@
     }
   ],
   "shutdown_dates": {
+    "gpt-4.1": "2027-01-14",
     "gpt-4.1-2025-04-14": "2027-01-14",
+    "gpt-4.1-mini": "2027-01-14",
     "gpt-4.1-mini-2025-04-14": "2027-01-14",
+    "gpt-4o": "2027-01-14",
     "gpt-4o-2024-08-06": "2027-01-14",
     "gpt-4o-2024-11-20": "2027-01-14",
     "gpt-4o-audio": "2027-01-20",
+    "gpt-4o-mini": "2027-01-14",
     "gpt-4o-mini-2024-07-18": "2027-01-14",
     "gpt-4o-mini-audio": "2027-01-20",
     "gpt-4o-mini-realtime": "2027-01-20",

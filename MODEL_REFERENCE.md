@@ -2,6 +2,8 @@
 
 **Checked December 12, 2026 | OpenAI API catalog | OpenAI Smart Client 2.2.0**
 
+Catalog, shutdown dates, registry prices, and web-search guidance rechecked December 16, 2026.
+
 [README](README.md) | [Client API](openai_client.py)
 
 Catalog model IDs and aliases, excluding dated snapshots, custom fine-tuned models, models already shut down, and models scheduled to shut down by December 31, 2026. Account availability: [`GET /v1/models`](https://developers.openai.com/api/reference/resources/models/methods/list).
@@ -107,7 +109,7 @@ OpenAI still documents `gpt-5-search-api` for existing Chat Completions search i
 | Announced shutdown | Affected models or aliases |
 | --- | --- |
 | January 6, 2027 | `tts-1`, `tts-1-hd`, `gpt-4o-mini-tts` |
-| January 14, 2027 | Registered `gpt-4o`, `gpt-4o-mini`, `gpt-4.1`, and `gpt-4.1-mini` snapshots |
+| January 14, 2027 | Registered `gpt-4o`, `gpt-4o-mini`, `gpt-4.1`, and `gpt-4.1-mini` aliases and snapshots |
 | January 20, 2027 | `gpt-realtime`, `gpt-audio`, `gpt-realtime-mini`, `gpt-audio-mini` |
 | February 10, 2027 | `gpt-image-2` |
 | February 26, 2027 | `whisper-1`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe`, `gpt-4o-transcribe-diarize` |
