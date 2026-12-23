@@ -171,6 +171,99 @@ class ModelDataTests(unittest.TestCase):
             self.assertEqual(model_data.main(), 1)
         self.assertEqual(model_data.DATA.read_bytes(), before)
 
+    def test_report_remote_warns_on_hash_changes_without_accepting_data(self):
+        before = model_data.DATA.read_bytes()
+        observed = json.loads(before)
+        for source in observed["sources"].values():
+            source["sha256"] = "0" * 64
+        with patch.object(sys, "argv", ["model_data.py", "--report-remote"]), \
+             patch.object(sys, "stdout", io.StringIO()) as output, \
+             patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "GITHUB_STEP_SUMMARY": ""}), \
+             patch.object(model_data, "retrieve", return_value=observed):
+            self.assertEqual(model_data.main(), 0)
+        report = output.getvalue()
+        self.assertIn("::warning::Source changes require review: catalog, deprecations, pricing, search", report)
+        self.assertIn("Parsed models and shutdown dates are unchanged.", report)
+        self.assertNotIn("```diff", report)
+        self.assertEqual(model_data.DATA.read_bytes(), before)
+
+    def test_report_remote_shows_data_diff_in_log_and_appends_summary(self):
+        before = model_data.DATA.read_bytes()
+        observed = json.loads(before)
+        observed["sources"]["catalog"]["sha256"] = "0" * 64
+        observed["models"].append({"id": "new-example", "category": "Example", "status": "deprecated"})
+        observed["shutdown_dates"]["new-example"] = "2099-01-01"
+        with tempfile.TemporaryDirectory(dir=base.ROOT) as directory:
+            summary = Path(directory) / "summary.md"
+            summary.write_text("Existing summary\n", encoding="utf-8")
+            with patch.object(sys, "argv", ["model_data.py", "--report-remote"]), \
+                 patch.object(sys, "stdout", io.StringIO()) as output, \
+                 patch.dict(os.environ, {"GITHUB_ACTIONS": "", "GITHUB_STEP_SUMMARY": str(summary)}), \
+                 patch.object(model_data, "retrieve", return_value=observed):
+                self.assertEqual(model_data.main(), 0)
+            report = summary.read_text(encoding="utf-8")
+        self.assertTrue(report.startswith("Existing summary\n"))
+        for value in ("```diff", '"id": "new-example"', '"new-example": "2099-01-01"',
+                      model_data.SOURCES["catalog"], "Stored data was not updated."):
+            self.assertIn(value, report)
+            self.assertIn(value, output.getvalue())
+        self.assertNotIn("sha256", report)
+        self.assertNotIn("retrieved_on", report)
+        self.assertEqual(model_data.DATA.read_bytes(), before)
+
+    def test_report_remote_matching_sources_have_no_warning(self):
+        observed = json.loads(model_data.DATA.read_bytes())
+        with patch.object(sys, "argv", ["model_data.py", "--report-remote"]), \
+             patch.object(sys, "stdout", io.StringIO()) as output, \
+             patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "GITHUB_STEP_SUMMARY": ""}), \
+             patch.object(model_data, "retrieve", return_value=observed):
+            self.assertEqual(model_data.main(), 0)
+        self.assertIn("Source contents match the reviewed data.", output.getvalue())
+        self.assertNotIn("::warning::", output.getvalue())
+        self.assertNotIn("```diff", output.getvalue())
+
+    def test_report_remote_propagates_download_and_parser_errors(self):
+        for error in (OSError("Download failed"), ValueError("Catalog structure changed")):
+            with self.subTest(error=error), \
+                 patch.object(sys, "argv", ["model_data.py", "--report-remote"]), \
+                 patch.object(model_data, "retrieve", side_effect=error):
+                with self.assertRaises(type(error)):
+                    model_data.main()
+
+    def test_report_remote_rejects_invalid_data_even_with_source_drift(self):
+        before = model_data.DATA.read_bytes()
+        today = date.fromisoformat(json.loads(before)["retrieved_on"])
+        for target in ("current", "observed"):
+            for defect in ("stale", "shutdown", "schema"):
+                with self.subTest(target=target, defect=defect), \
+                     tempfile.TemporaryDirectory(dir=base.ROOT) as directory:
+                    current, observed = json.loads(before), json.loads(before)
+                    observed["sources"]["catalog"]["sha256"] = "0" * 64
+                    data = current if target == "current" else observed
+                    if defect == "stale":
+                        data["retrieved_on"] = (today - timedelta(days=31)).isoformat()
+                    elif defect == "shutdown":
+                        data["shutdown_dates"]["gpt-6.2-sol"] = today.isoformat()
+                    else:
+                        data["schema_version"] = -1
+                    path = Path(directory) / "models.json"
+                    path.write_text(json.dumps(current), encoding="utf-8")
+                    with patch.object(sys, "argv", ["model_data.py", "--report-remote"]), \
+                         patch.object(model_data, "DATA", path), \
+                         patch.object(model_data, "date", wraps=date) as calendar, \
+                         patch.object(model_data, "retrieve", return_value=observed):
+                        calendar.today.return_value = today
+                        with self.assertRaises(ValueError):
+                            model_data.main()
+
+    def test_remote_check_and_report_are_mutually_exclusive(self):
+        with patch.object(sys, "argv", ["model_data.py", "--check-remote", "--report-remote"]), \
+             patch.object(sys, "stderr", io.StringIO()), patch.object(model_data, "retrieve") as retrieve:
+            with self.assertRaises(SystemExit) as error:
+                model_data.main()
+            self.assertEqual(error.exception.code, 2)
+            retrieve.assert_not_called()
+
     def test_runtime_registry_matches_reviewed_lifecycle_data(self):
         data = json.loads(model_data.DATA.read_text(encoding="utf-8"))
         catalog = {item["id"]: item for item in data["models"]}

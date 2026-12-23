@@ -1,22 +1,22 @@
 {
   "schema_version": 1,
-  "retrieved_on": "2026-12-16",
+  "retrieved_on": "2026-12-23",
   "sources": {
     "catalog": {
       "url": "https://developers.openai.com/api/docs/models/all.md",
-      "sha256": "7ca4aae151784337461bb6f14046374c748ec3cfe2a3b5b25dbb663dced2e382"
+      "sha256": "84041435fd9afc5c08d42eeea0ac28619310d3e9d9b50160a2cdd59bb61be382"
     },
     "deprecations": {
       "url": "https://developers.openai.com/api/docs/deprecations.md",
-      "sha256": "523f2b661e1d47758cb81214e51dec3710d7bae4b8290fd6dc2735c249986a9e"
+      "sha256": "d9477b42ab042273cd0858d244334b8bbff9ad12f014c39b851a16bd45346573"
     },
     "pricing": {
       "url": "https://developers.openai.com/api/docs/pricing.md",
-      "sha256": "90cf651d892771946e30bc821237c81e91666e1103491abe80000e2b36e5051d"
+      "sha256": "6afeb283f6b6c552a91a5157be8b1c81dc9090d0f189e1f7ad8988fbf4917030"
     },
     "search": {
       "url": "https://developers.openai.com/api/docs/guides/tools-web-search.md",
-      "sha256": "04704e2279410615b49c31b33c83494b496e2368a50336d577a7ef7a5758ff38"
+      "sha256": "cd4f2e2957fef827eb3a7a1a821b9374ad6b65f76d96ca8538585a1b5a0d793c"
     }
   },
   "models": [
@@ -176,6 +176,11 @@
       "status": "active"
     },
     {
+      "id": "gpt-6.2-cyber",
+      "category": "OpenAI Daybreak",
+      "status": "active"
+    },
+    {
       "id": "gpt-6.2-sol",
       "category": "Flagship models",
       "status": "active"
@@ -242,6 +247,11 @@
     },
     {
       "id": "gpt-live-1.1",
+      "category": "Realtime & audio",
+      "status": "active"
+    },
+    {
+      "id": "gpt-live-1.2",
       "category": "Realtime & audio",
       "status": "active"
     },

@@ -202,12 +202,15 @@ The hook uses `.venv` when present, otherwise the `python` command.
 ## Updating model data
 
 ```bash
+python -B scripts/model_data.py --report-remote
 python -B scripts/model_data.py --check-remote
 python -B scripts/model_data.py --candidate _work/models.candidate.json
 ```
 
-`--check-remote` compares official source hashes. `--candidate` writes a separate catalog. Review the candidate against its sources, update affected entries in `openai_types.py`, replace `data/models.json`, and run `scripts/check.py`. Delete the scratch candidate afterward.
+`--report-remote` reports source changes as warnings and shows differences in parsed models and shutdown dates. On GitHub Actions it also writes a job summary. It does not update stored data. Download, parser, and data-validation errors still fail the check.
+
+`--check-remote` is the strict mode: any changed source hash fails the check. `--candidate` writes a separate catalog. Review the candidate against its sources, update affected entries in `openai_types.py`, replace `data/models.json`, and run `scripts/check.py`. Delete the scratch candidate afterward.
 
 Retrieval and validation exclude models already shut down or scheduled to shut down by December 31, 2026, and any later shutdown dates that have passed. Validation also rejects catalogs older than 30 days.
 
-[GitHub Actions](.github/workflows/checks.yml) runs checks on pushes and pull requests. Source comparison runs on manual dispatch and Mondays at 06:17 UTC (09:17 Moscow time). Catalog updates require manual acceptance.
+[GitHub Actions](.github/workflows/checks.yml) runs checks on pushes and pull requests. Source comparison uses `--report-remote` on manual dispatch and Mondays at 06:17 UTC (09:17 Moscow time). Catalog updates require manual acceptance.

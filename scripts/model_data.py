@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import hashlib
 import json
+import os
 import re
 import sys
 from datetime import date, datetime
@@ -120,20 +122,52 @@ def validate(data: dict, today: date) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check-remote", action="store_true", help="Fail on any upstream source change")
+    remote = parser.add_mutually_exclusive_group()
+    remote.add_argument("--check-remote", action="store_true", help="Fail on any upstream source change")
+    remote.add_argument("--report-remote", action="store_true", help="Report upstream changes without failing on drift")
     parser.add_argument("--candidate", type=Path, help="Write observations for review; does not accept or replace data")
     parser.add_argument("--list", action="store_true", help="Print model IDs, catalog groups, and lifecycle states")
     args = parser.parse_args()
     if args.candidate and args.candidate.resolve() == DATA.resolve():
         parser.error("Write a separate candidate, review its diff, then explicitly replace data/models.json")
     current = json.loads(DATA.read_text(encoding="utf-8"))
-    if args.candidate or args.check_remote:
+    if args.candidate or args.check_remote or args.report_remote:
         observed = retrieve()
         if args.candidate:
             args.candidate.parent.mkdir(parents=True, exist_ok=True)
             args.candidate.write_text(json.dumps(observed, indent=2) + "\n", encoding="utf-8")
             return 0
         changed = [key for key in SOURCES if current["sources"][key] != observed["sources"][key]]
+        if args.report_remote:
+            validate(current, date.today())
+            validate(observed, date.today())
+            lines = ["## Model source review", ""]
+            if changed:
+                message = "Source changes require review: " + ", ".join(changed)
+                prefix = "::warning::" if os.environ.get("GITHUB_ACTIONS") == "true" else "Warning: "
+                print(prefix + message)
+                lines.extend([message, "", *[f"- [{key}]({SOURCES[key]})" for key in changed]])
+            else:
+                lines.append("Source contents match the reviewed data.")
+            fields = ("models", "shutdown_dates")
+            difference = list(difflib.unified_diff(
+                json.dumps({key: current[key] for key in fields}, indent=2).splitlines(),
+                json.dumps({key: observed[key] for key in fields}, indent=2).splitlines(),
+                fromfile="reviewed model data", tofile="current source data", lineterm="",
+            ))
+            if difference:
+                lines.extend(["", "```diff", *difference, "```"])
+            else:
+                lines.extend(["", "Parsed models and shutdown dates are unchanged."])
+            if changed:
+                lines.extend(["", "Review changed sources, including pricing and search guidance, "
+                              "before accepting a new snapshot. Stored data was not updated."])
+            report = "\n".join(lines) + "\n"
+            print(report, end="")
+            if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+                with Path(summary).open("a", encoding="utf-8") as output:
+                    output.write(report)
+            return 0
         if changed:
             print("Source drift requires review: " + ", ".join(changed), file=sys.stderr)
             return 1

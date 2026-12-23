@@ -2,7 +2,7 @@
 
 **Checked December 12, 2026 | OpenAI API catalog | OpenAI Smart Client 2.2.0**
 
-Catalog, shutdown dates, registry prices, and web-search guidance rechecked December 16, 2026.
+Catalog, shutdown dates, registry prices, and web-search guidance rechecked December 23, 2026.
 
 [README](README.md) | [Client API](openai_client.py)
 
@@ -83,7 +83,7 @@ No dedicated client helpers are provided for these models.
 | --- | --- |
 | Image generation and editing | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` |
 | Earlier image generation and editing | `gpt-image-2.5-sunburst`, `gpt-image-2.5-flare` |
-| Full-duplex voice | `gpt-live-1.1` |
+| Full-duplex voice | `gpt-live-1.2`, `gpt-live-1.1` |
 | Realtime audio and tool use | `gpt-realtime-2.1`, `gpt-realtime-2.1-mini` |
 | Other audio models | `gpt-realtime-1.5`, `gpt-audio-1.5` |
 | Streaming speech translation | `gpt-realtime-translate` |
@@ -92,7 +92,7 @@ No dedicated client helpers are provided for these models.
 | Text embeddings | `text-embedding-3-large`, `text-embedding-3-small` |
 | Earlier text embeddings | `text-embedding-ada-002` |
 | Moderation | `omni-moderation-latest` |
-| Authorized security research | `gpt-6-cyber`, `gpt-5.6-cyber` |
+| Authorized security research | `gpt-6.2-cyber`, `gpt-6-cyber`, `gpt-5.6-cyber` |
 | Life sciences (restricted access) | `gpt-rosalind-research` |
 | Open weights | `gpt-oss-120b`, `gpt-oss-20b` |
 
